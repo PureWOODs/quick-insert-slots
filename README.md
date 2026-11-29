@@ -40,6 +40,15 @@ Saving from Bitwig's browser — right-click anything, then **Quick Insert ▸ S
 
 <img src="docs/menu.png" width="300" alt="Bitwig's browser context menu with Quick Insert submenu and Save to Slot entries">
 
+The settings — every switch, and the three mouse gestures / 设置页：所有开关与三个鼠标手势：
+
+<img src="docs/settings.png" width="620" alt="Quick Insert settings: slots shown, slots per row, text size, insert after the selected device, and the three mouse-gesture choices">
+
+Each cell says what it follows at its top right — `map…` means it is waiting for a key, a pad or a
+knob / 每个格子右上角显示它跟随的键或 MIDI 控制：
+
+<img src="docs/panel-map.png" width="900" alt="The Quick Insert panel: sixteen slots, each cell showing its number, its contents and the key or MIDI control it follows">
+
 ## 中文说明
 
 给 Bitwig 加一组「插入槽」：面板上有若干格子，每个格子记住一样东西 —— Bitwig 自带设备、预设
@@ -90,17 +99,24 @@ Saving from Bitwig's browser — right-click anything, then **Quick Insert ▸ S
 - **设备右键菜单**：`Quick Insert ▸ Slot NN`，走 Bitwig 自己的拖放 —— 乐器落在链首，效果器落在链尾。
 - **Commander**：搜 `Slot NN`。
 
-### MIDI 绑定（0.11.3 新增）
+### 绑定：键、pad 或旋钮（0.11.3 新增）
 
-槽位还能跟随一个 MIDI 音符或 CC —— 不走 Bitwig 的快捷键系统，不占键盘，也不会和单字母键冲突：
+上面第二张截图里，01–05 号槽的右上角分别是 `map…`、`Ctrl+Q`、`R`、`D`、`E` —— 每个槽位可以跟随
+**一个键盘键、一个 MIDI 音符或一个 CC**，绑好之后直接按就插入，不必再去 `Settings → Shortcuts`。
+（那条路仍然保留：`Slot NN` 还是普通 action，可以继续用快捷键系统绑键，两种方式并存。）
 
-1. **右键**面板格子，格子显示 *map…* 开始等待（再右键一次取消）；
-2. 踩一下 pad、按一下键、或转一下旋钮，格子右上角就显示它跟随的东西（`note 36`、`cc 74`）。
+1. **右键**格子，右上角显示 `map…` 开始等待（再右键一次取消）。
+2. 按一下键、踩一下 pad、或转一下旋钮，右上角立刻显示它跟随的东西（`Ctrl+Q`、`note 36`、`cc 74`）。
 
-之后踩这个 pad 就插入该槽位。`Ctrl+右键`清空槽位，`Shift+右键`只解除绑定（槽位里存的东西保留）。
-同一个控制可以绑多个格子，一起触发（顺序可在设置里改）。消息是在 Bitwig 把它交给输入端口之前读的，
-所以跟轨道是否 armed、输入怎么设、有没有控制器脚本都无关；音符按下算一次，CC 越过中点算一次，
-通道忽略。详细规则见包内 README。
+- `Ctrl+右键`清空槽位；`Shift+右键`只解除绑定，槽位里存的东西还在。三个手势都能在设置里换成别的鼠标键
+  （中键、Shift+中键、Ctrl+中键等）。
+- 一个控制可以绑多个格子，一起触发（按槽位号从小到大）；关掉 `Trigger every slot bound to one control`
+  就只触发编号最小的那个。
+- MIDI 是在 Bitwig 把它交给输入端口之前读的，所以跟轨道是否 armed、输入怎么设、有没有控制器脚本都无关；
+  音符按下算一次、CC 越过中点算一次，通道忽略 —— 一直按住 pad 或一直转旋钮不会连续触发。
+- `Caps Lock` 打开时 Bitwig 把电脑键盘当 MIDI 键盘用，绑定的键此时自动让位，不打断演奏（可关）。
+- 组合键（如 Ctrl+Q）也能学：按住修饰键再按主键即可，单独的修饰键不会被当成绑定。
+- 详细规则见包内 README。
 
 ### 设置
 
@@ -108,11 +124,15 @@ Saving from Bitwig's browser — right-click anything, then **Quick Insert ▸ S
 
 | 设置 | 作用 |
 |---|---|
-| Slots on show | 面板显示多少格：4、8、16、32、48、64。改完立即生效，不用重启；减少只是隐藏，槽位内容与快捷键都还在。 |
-| Insert into all selected tracks | 打开后，面板/快捷键的插入会填满所有选中轨道（每条轨道单独一次插入，撤销也逐个来）。右键设备仍只作用于那条设备的链。 |
-| Show a notice when a slot is used | 插入成功或失败时弹一条提示。 |
-| Mouse button to map / to clear / to unmap | 0.11.3 起鼠标手势由这三项决定：右键、Shift/Ctrl/Alt+右键、中键、Shift+中键、Ctrl+中键。默认右键=学习绑定，Ctrl+右键=清空，Shift+右键=解除绑定。 |
-| Trigger every slot bound to one control | 一个 MIDI 控制绑了多个格子时，打开=全部触发（按槽位号从小到大），关掉=只触发编号最小的那个。 |
+| Slots shown | 面板显示多少格：4、8、16、32、48、64。减少只是隐藏，内容与绑定都还在。 |
+| Slots per row | 每行几格：`Auto` 按面板长宽自动算，或固定列数。 |
+| Text size | 格子文字的缩放。 |
+| Insert after the selected device | 打开后，效果器插到当前选中设备之后；乐器仍落在链首。关闭时效果器落链尾。 |
+| Insert into all selected tracks | 打开后，插入会填满所有选中轨道（每条轨道一次插入，撤销逐个来）。右键设备仍只作用于那条链。 |
+| Trigger every slot bound to one control | 一个控制绑了多个格子时：打开=全部触发（按槽位号从小到大），关掉=只触发编号最小的那个。 |
+| Caps Lock disables key bindings | Caps Lock 让 Bitwig 把电脑键盘当 MIDI 键盘时，绑定的键让位给音符，不触发插入。 |
+| Mouse button to map / to clear / to unmap | 三个鼠标手势：右键、Shift / Ctrl / Alt + 右键、中键、Shift / Ctrl + 中键。默认右键=绑定，Ctrl+右键=清空，Shift+右键=解除绑定。 |
+| Show a notification | 插入成功或失败时弹一条提示。 |
 
 ### 清空
 
@@ -182,9 +202,19 @@ available version, and *Update* when a newer release is published.
 The four frameworks under *Requirements* ship with Patchbay. If one is missing or older than listed,
 Patchbay refuses to load this mod and says which.
 
-Then open Settings → **Mods** → **Quick Insert**: how many slots are on show (4, 8, 16, 32, 48 or
-64), whether a click fills every selected track, whether using a slot says so, which mouse button
-maps / clears / unmaps a cell (0.11.3), and whether one MIDI control fires every slot bound to it.
+Then open Settings → **Mods** → **Quick Insert**:
+
+| Option | What it does |
+|---|---|
+| Slots shown | 4, 8, 16, 32, 48 or 64 cells. Hiding is not deleting: contents and bindings stay. |
+| Slots per row | `Auto`, or a fixed number of columns. |
+| Text size | Cell text scale. |
+| Insert after the selected device | Effects go right behind the device the track has selected; instruments still land at the top of the chain. |
+| Insert into all selected tracks | Every selected track is filled, one insertion each — undo takes them back one at a time. |
+| Trigger every slot bound to one control | One note or knob fires every cell bound to it, in slot order; off = only the lowest-numbered one. |
+| Caps Lock disables key bindings | With Caps Lock on, Bitwig uses the computer keyboard as a MIDI keyboard, so bound keys play notes instead of inserting. |
+| Mouse button to map / to clear / to unmap | The three gestures: right-click, Shift / Ctrl / Alt + right-click, middle-click, Shift / Ctrl + middle-click. |
+| Show a notification | Say so when a slot is used. |
 
 The panel itself is offered as **Quick Insert** by whichever panel layout mod you use (Framework:
 Panels, or Panel: Streamlined Views with its view switcher).
@@ -228,6 +258,8 @@ show, so fewer slots now means the rest come back unchanged.
 
 Everything goes through Bitwig's own drop: an instrument lands at the top of the chain, an effect at
 the end of it, and a chain or preset is merged the way dropping it on the device panel merges it.
+**Insert after the selected device** (off by default) moves that end of the chain: an effect then
+goes right behind the device the track has selected, while an instrument still starts the chain.
 Placing an effect yourself, right after the device the track has selected, was built and then
 dropped again: Bitwig's own choice kept beating it, and an index taken from a selected device could
 put an instrument among the effects.
@@ -256,13 +288,23 @@ come back unchanged.
 
 ### A note, a key or a knob
 
-Since 0.11.3 a slot can follow a MIDI note or control change instead of a Bitwig shortcut.
-**Right-click** a cell and it waits (*map…*); play the note or move the knob and the cell shows what
-it follows (`note 36`, `cc 74`). **Ctrl+right-click** empties the slot, **Shift+right-click** only
-takes the binding away, and the three gestures are settings of their own (*Mouse button to map / to
-clear / to unmap*). One control can be bound to several cells. Messages are read where Bitwig hands
-them to the input port, so track arming, input routing and controller scripts do not matter. The
-in-package README has the full rules.
+Since 0.11.3 a slot can follow a key, a MIDI note or a control change instead of a Bitwig shortcut.
+The panel screenshot above shows it: `map…` is waiting, `Ctrl+Q`, `R`, `D`, `E` are what those cells
+follow.
+
+1. **Right-click** a cell — its top right says *map…* and it waits (right-click again to stop).
+2. Press the key, play the note or move the knob; the corner then shows what it follows
+   (`Ctrl+Q`, `note 36`, `cc 74`).
+
+**Ctrl+right-click** empties the slot, **Shift+right-click** only takes the binding away, and the
+three gestures are settings of their own (*Mouse button to map / to clear / to unmap*). One control
+can be bound to several cells, and *Trigger every slot bound to one control* decides whether they all
+fire. Messages are read where Bitwig hands them to the input port, so track arming, input routing and
+controller scripts do not matter; a note counts once per press and a control change once per crossing
+of the midpoint. With **Caps Lock** on, Bitwig uses the computer keyboard as a MIDI keyboard, so bound
+keys stand aside then. The shortcut system still works as before — `Slot NN` are ordinary actions you
+can bind in Settings → Shortcuts — the two ways live side by side. The in-package README has the full
+rules.
 
 ### Sharing a key with another action
 
