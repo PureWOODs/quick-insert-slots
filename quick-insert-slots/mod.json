@@ -3,9 +3,9 @@
   "mod": {
     "id": "quick-insert-slots",
     "name": "Device: Quick Insert Slots",
-    "version": "0.1.4",
+    "version": "0.11.3",
     "author": "BigFatFish",
-    "description": "A grid of slots that insert a saved device, preset, chain or plug-in into a track: click a cell in the panel, pick a slot from the device menu, or bind a slot to a key.",
+    "description": "A grid of slots that insert a saved device, preset, chain or plug-in into a track: click a cell in the panel, pick a slot from the device menu, or bind a slot to a key. A slot can also follow a pad: Shift+right-click its cell, then press the pad.",
     "documentation": "readme"
   },
   "built_against": {
@@ -15,10 +15,141 @@
   },
   "helper": {
     "jar": "helper.jar",
-    "class": "com.bitwig.mods.quickinsert.QuickInsertActions"
+    "class": "com.bitwig.mods.quickinsert.QuickInsertHooks"
   },
-  "targets": {},
-  "hooks": [],
+  "targets": {
+    "CjY.cfM": {
+      "kind": "method",
+      "owner": "CjY",
+      "name": "cfM",
+      "descriptor": "(LHDm;)V"
+    },
+    "dpN.cfM": {
+      "kind": "field",
+      "owner": "dpN",
+      "name": "cfM",
+      "descriptor": "LdpN;"
+    },
+    "eoV.MIO": {
+      "kind": "field",
+      "owner": "eoV",
+      "name": "MIO",
+      "descriptor": "I"
+    },
+    "dve.ctor": {
+      "kind": "method",
+      "owner": "dve",
+      "name": "<init>",
+      "descriptor": "()V"
+    },
+    "drX.ctor": {
+      "kind": "method",
+      "owner": "drX",
+      "name": "<init>",
+      "descriptor": "()V"
+    },
+    "FV2.cfM": {
+      "kind": "method",
+      "owner": "FV2",
+      "name": "cfM",
+      "descriptor": "(IIF)V"
+    },
+    "Win32TopLevelWindowHandle.handleKeyPressedEvent": {
+      "kind": "method",
+      "owner": "com.bitwig.win32_windowing_system.Win32TopLevelWindowHandle",
+      "name": "handleKeyPressedEvent",
+      "descriptor": "(IZIIIIZIZ)V"
+    },
+    "dRp.cfM": {
+      "kind": "method",
+      "owner": "dRp",
+      "name": "cfM",
+      "descriptor": "(LeoR;Ljava/util/List;)Ljava/util/List;"
+    },
+    "THR.cfM": {
+      "kind": "method",
+      "owner": "com.bitwig.flt.widget.core.device.THR",
+      "name": "cfM",
+      "descriptor": "(Ljsd;Ljsd;)V"
+    }
+  },
+  "hooks": [
+    {
+      "id": "midi-in",
+      "target": "CjY.cfM",
+      "transform": "INSERT_AT_ENTRY",
+      "bridge": {
+        "method": "midiIn",
+        "descriptor": "(LCjY;LHDm;)V",
+        "args": [
+          "this",
+          "arg1"
+        ]
+      }
+    },
+    {
+      "id": "computer-keyboard-in",
+      "target": "FV2.cfM",
+      "transform": "INSERT_AT_ENTRY",
+      "bridge": {
+        "method": "keyboardIn",
+        "descriptor": "(LFV2;IIF)V",
+        "args": [
+          "this",
+          "arg1",
+          "arg2",
+          "arg3"
+        ]
+      }
+    },
+    {
+      "id": "key-press",
+      "target": "Win32TopLevelWindowHandle.handleKeyPressedEvent",
+      "transform": "INSERT_AT_ENTRY",
+      "bridge": {
+        "method": "keyPress",
+        "descriptor": "(Lcom/bitwig/win32_windowing_system/Win32TopLevelWindowHandle;IZIIIIZIZ)V",
+        "args": [
+          "this",
+          "arg1",
+          "arg2",
+          "arg3",
+          "arg4",
+          "arg5",
+          "arg6",
+          "arg7",
+          "arg8",
+          "arg9"
+        ]
+      }
+    },
+    {
+      "id": "key-shortcut",
+      "target": "dRp.cfM",
+      "transform": "WRAP_OBJECT_RETURN",
+      "bridge": {
+        "method": "keyShortcut",
+        "descriptor": "(Ljava/util/List;LdRp;LeoR;)Ljava/util/List;",
+        "args": [
+          "this",
+          "arg1"
+        ]
+      }
+    },
+    {
+      "id": "device-selected",
+      "target": "THR.cfM",
+      "transform": "INSERT_AT_ENTRY",
+      "bridge": {
+        "method": "deviceSelected",
+        "descriptor": "(Ljsd;Ljsd;)V",
+        "args": [
+          "arg1",
+          "arg2"
+        ]
+      }
+    }
+  ],
   "requires": [
     {
       "id": "action-menu-composition-framework",
@@ -68,5 +199,11 @@
       "descriptor": "preferences.properties",
       "jar": "helper.jar"
     }
+  ],
+  "opens": [
+    "dpN.cfM",
+    "eoV.MIO",
+    "dve.ctor",
+    "drX.ctor"
   ]
 }

@@ -54,8 +54,8 @@ Saving from Bitwig's browser — right-click anything, then **Quick Insert ▸ S
 
 1. 先装 [Patchbay](https://github.com/shaboogen-dev/Patchbay) **0.36.0-dev.13** 或更新版本（开源，
    MIT；它只在启动时把 mod 载入内存，不改 Bitwig 本体）。
-2. 下载 [quick-insert-slots-0.1.4.zip](https://github.com/PureWOODs/quick-insert-slots/raw/main/dist/quick-insert-slots-0.1.4.zip)
-   （31 KB）。
+2. 下载 [quick-insert-slots-0.11.3.zip](https://github.com/PureWOODs/quick-insert-slots/raw/main/dist/quick-insert-slots-0.11.3.zip)
+   （45 KB）。
 3. 把 zip 拖进 Patchbay 窗口，或用它的导入按钮；导入后它会出现在 mods 列表里。
 4. 从 Patchbay 启动 Bitwig（或之后自行启动）。想在 Patchbay Launcher 里收到更新，就在
    **Sources → Mods → + Add** 里加上 `PureWOODs/quick-insert-slots`。
@@ -90,20 +90,34 @@ Saving from Bitwig's browser — right-click anything, then **Quick Insert ▸ S
 - **设备右键菜单**：`Quick Insert ▸ Slot NN`，走 Bitwig 自己的拖放 —— 乐器落在链首，效果器落在链尾。
 - **Commander**：搜 `Slot NN`。
 
+### MIDI 绑定（0.11.3 新增）
+
+槽位还能跟随一个 MIDI 音符或 CC —— 不走 Bitwig 的快捷键系统，不占键盘，也不会和单字母键冲突：
+
+1. **右键**面板格子，格子显示 *map…* 开始等待（再右键一次取消）；
+2. 踩一下 pad、按一下键、或转一下旋钮，格子右上角就显示它跟随的东西（`note 36`、`cc 74`）。
+
+之后踩这个 pad 就插入该槽位。`Ctrl+右键`清空槽位，`Shift+右键`只解除绑定（槽位里存的东西保留）。
+同一个控制可以绑多个格子，一起触发（顺序可在设置里改）。消息是在 Bitwig 把它交给输入端口之前读的，
+所以跟轨道是否 armed、输入怎么设、有没有控制器脚本都无关；音符按下算一次，CC 越过中点算一次，
+通道忽略。详细规则见包内 README。
+
 ### 设置
 
-`Settings → Mods → Quick Insert` 里有四项：
+`Settings → Mods → Quick Insert` 里的设置：
 
 | 设置 | 作用 |
 |---|---|
 | Slots on show | 面板显示多少格：4、8、16、32、48、64。改完立即生效，不用重启；减少只是隐藏，槽位内容与快捷键都还在。 |
 | Insert into all selected tracks | 打开后，面板/快捷键的插入会填满所有选中轨道（每条轨道单独一次插入，撤销也逐个来）。右键设备仍只作用于那条设备的链。 |
 | Show a notice when a slot is used | 插入成功或失败时弹一条提示。 |
-| Right-click clears a slot | 允许右键格子清空。 |
+| Mouse button to map / to clear / to unmap | 0.11.3 起鼠标手势由这三项决定：右键、Shift/Ctrl/Alt+右键、中键、Shift+中键、Ctrl+中键。默认右键=学习绑定，Ctrl+右键=清空，Shift+右键=解除绑定。 |
+| Trigger every slot bound to one control | 一个 MIDI 控制绑了多个格子时，打开=全部触发（按槽位号从小到大），关掉=只触发编号最小的那个。 |
 
 ### 清空
 
-右键面板格子，或在浏览器菜单里选 `Clear Slot NN`（只有非空槽位才出现），立即生效。
+`Ctrl+右键`面板格子（0.11.3 的默认手势，可在设置里换），或在浏览器菜单里选 `Clear Slot NN`
+（只有非空槽位才出现），立即生效。
 
 ### 槽位存在哪里
 
@@ -116,7 +130,7 @@ slot.4.name=Pro-Q 4         面板显示的名字
 slots.count=8               显示多少格
 insert.all.selected=false   插入所有选中轨道
 notify.enabled=true         使用槽位时提示
-clear.right.click=true      右键清空
+# 鼠标手势与 MIDI 绑定的键也在这个文件里，键名见包内 README
 ```
 
 改的时候先关掉 Bitwig，或者平时用浏览器存槽、设置页改其余项。
@@ -151,8 +165,8 @@ clear.right.click=true      右键清空
 
 ## Download and install
 
-**Download [`quick-insert-slots-0.1.4.zip`](https://github.com/PureWOODs/quick-insert-slots/raw/main/dist/quick-insert-slots-0.1.4.zip)**
-(direct download, 31 KB). It is also attached to the
+**Download [`quick-insert-slots-0.11.3.zip`](https://github.com/PureWOODs/quick-insert-slots/raw/main/dist/quick-insert-slots-0.11.3.zip)**
+(direct download, 45 KB). It is also attached to the
 [latest release](https://github.com/PureWOODs/quick-insert-slots/releases/latest) under *Assets*.
 
 1. Install [Patchbay / BML](https://github.com/shaboogen-dev/Patchbay) 0.36 or newer, and start it
@@ -168,9 +182,9 @@ available version, and *Update* when a newer release is published.
 The four frameworks under *Requirements* ship with Patchbay. If one is missing or older than listed,
 Patchbay refuses to load this mod and says which.
 
-Then open Settings → **Mods** → **Quick Insert**, which holds four options: how many slots are on
-show (4, 8, 16, 32, 48 or 64), whether a click fills every selected track, whether using a slot says
-so, and whether a right-click clears one.
+Then open Settings → **Mods** → **Quick Insert**: how many slots are on show (4, 8, 16, 32, 48 or
+64), whether a click fills every selected track, whether using a slot says so, which mouse button
+maps / clears / unmaps a cell (0.11.3), and whether one MIDI control fires every slot bound to it.
 
 The panel itself is offered as **Quick Insert** by whichever panel layout mod you use (Framework:
 Panels, or Panel: Streamlined Views with its view switcher).
@@ -234,11 +248,21 @@ is used**; the mod log keeps every line either way.
 
 ### Clearing a slot
 
-A slot is emptied where it is: a **right-click on its cell** in the panel, or **Clear Slot NN** in the
-browser's Quick Insert menu (that entry only appears for a slot with something in it). Both take
-effect at once, without a restart. Right-click clearing can be turned off under **Settings → Mods →
-Quick Insert → Right-click clears a slot** for anyone who would rather not have it a click away. Lowering **Slots on show** hides the extra slots instead of emptying
-them: their settings, their keys and their content stay, and they come back unchanged.
+A slot is emptied where it is: **Ctrl+right-click on its cell** (the 0.11.3 default; the gesture is a
+setting), or **Clear Slot NN** in the browser's Quick Insert menu (that entry only appears for a slot
+with something in it). Both take effect at once, without a restart. Lowering **Slots on show** hides
+the extra slots instead of emptying them: their settings, their keys and their content stay, and they
+come back unchanged.
+
+### A note, a key or a knob
+
+Since 0.11.3 a slot can follow a MIDI note or control change instead of a Bitwig shortcut.
+**Right-click** a cell and it waits (*map…*); play the note or move the knob and the cell shows what
+it follows (`note 36`, `cc 74`). **Ctrl+right-click** empties the slot, **Shift+right-click** only
+takes the binding away, and the three gestures are settings of their own (*Mouse button to map / to
+clear / to unmap*). One control can be bound to several cells. Messages are read where Bitwig hands
+them to the input port, so track arming, input routing and controller scripts do not matter. The
+in-package README has the full rules.
 
 ### Sharing a key with another action
 
@@ -260,7 +284,7 @@ slot.4.name=Pro-Q 4           what the panel calls it
 slots.count=8                 how many slots are on show
 insert.all.selected=false     fill every selected track
 notify.enabled=true           say so when a slot is used
-clear.right.click=true        a right-click on a cell empties it
+# mouse-gesture and MIDI-binding keys live here too; the package README lists them
 ```
 
 Edit it with Bitwig closed, or set slots from the browser and the rest from Settings.
