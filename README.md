@@ -63,8 +63,8 @@ knob / 每个格子右上角显示它跟随的键或 MIDI 控制：
 
 1. 先装 [Patchbay](https://github.com/shaboogen-dev/Patchbay) **0.36.0-dev.13** 或更新版本（开源，
    MIT；它只在启动时把 mod 载入内存，不改 Bitwig 本体）。
-2. 下载 [quick-insert-slots-0.11.3.zip](https://github.com/PureWOODs/quick-insert-slots/raw/main/dist/quick-insert-slots-0.11.3.zip)
-   （45 KB）。
+2. 下载 [quick-insert-slots-0.11.4.zip](https://github.com/PureWOODs/quick-insert-slots/raw/main/dist/quick-insert-slots-0.11.4.zip)
+   （49 KB）。
 3. 把 zip 拖进 Patchbay 窗口，或用它的导入按钮；导入后它会出现在 mods 列表里。
 4. 从 Patchbay 启动 Bitwig（或之后自行启动）。想在 Patchbay Launcher 里收到更新，就在
    **Sources → Mods → + Add** 里加上 `PureWOODs/quick-insert-slots`。
@@ -171,8 +171,9 @@ notify.enabled=true         使用槽位时提示
 
 ## Requirements
 
-- Bitwig Studio **6.1.4**, Windows x64 — that is what this build was made and tested against.
-  Patchbay's maps may carry it to other 6.1.x builds; macOS and Linux are untested.
+- Bitwig Studio **6.1.4 – 6.1.7**, Windows x64. The build is made against 6.1.4; Patchbay's map
+  packs translate it for newer 6.1.x builds, and it has been used on 6.1.4 and 6.1.7. macOS and Linux
+  are untested.
 - [Patchbay / BML](https://github.com/shaboogen-dev/Patchbay) **0.36.0-dev.13** or newer — the mod
   loader (open source, MIT).
 - These frameworks, installed as mods next to this one:
@@ -185,8 +186,8 @@ notify.enabled=true         使用槽位时提示
 
 ## Download and install
 
-**Download [`quick-insert-slots-0.11.3.zip`](https://github.com/PureWOODs/quick-insert-slots/raw/main/dist/quick-insert-slots-0.11.3.zip)**
-(direct download, 45 KB). It is also attached to the
+**Download [`quick-insert-slots-0.11.4.zip`](https://github.com/PureWOODs/quick-insert-slots/raw/main/dist/quick-insert-slots-0.11.4.zip)**
+(direct download, 49 KB). It is also attached to the
 [latest release](https://github.com/PureWOODs/quick-insert-slots/releases/latest) under *Assets*.
 
 1. Install [Patchbay / BML](https://github.com/shaboogen-dev/Patchbay) 0.36 or newer, and start it
