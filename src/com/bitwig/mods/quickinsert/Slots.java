@@ -137,14 +137,18 @@ final class Slots {
     private Slots() {
     }
 
+    static boolean liveWidget(dve widget) {
+        return widget != null && !widget.L_(); // L_(): disposed; ZTl() is the display attachment flag
+    }
+
     static aBW windowOf(dve widget) {
-        if (widget == null || widget.ZTl()) return null; // ZTl(): widget disposed
+        if (!liveWidget(widget)) return null;
         if (widget instanceof aBW project) return project;
-        if (widget.TMF(aBW.class) instanceof aBW project && !project.ZTl()) return project; // matching ancestor
+        if (widget.TMF(aBW.class) instanceof aBW project && liveWidget(project)) return project; // matching ancestor
         var descendants = widget.lYc(aBW.class).iterator(); // project views under a root widget
         aBW candidate = null;
         while (descendants.hasNext()) {
-            if (!(descendants.next() instanceof aBW project) || project.ZTl()) continue;
+            if (!(descendants.next() instanceof aBW project) || !liveWidget(project)) continue;
             if (candidate != null) return null; // the active project must be unambiguous
             candidate = project;
         }
@@ -649,7 +653,7 @@ final class Slots {
 
     /** Inserts a slot into a window's project: one track, or every selected one. */
     static void insertInto(bitwig.obf.aBW window, int number) {
-        if (window == null || window.ZTl()) {
+        if (!liveWidget(window)) {
             error("Quick Insert: select a project window first");
             return;
         }

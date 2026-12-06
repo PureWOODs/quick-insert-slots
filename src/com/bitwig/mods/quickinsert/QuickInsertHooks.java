@@ -132,7 +132,7 @@ public final class QuickInsertHooks {
         aBW focused = Slots.windowOf(app.zxZ()); // the app's focused project context widget
         if (focused != null) return focused;
         aCp active = app.E1b().LaE(); // the window manager's active main window
-        if (active == null || active.ZTl()) return null; // disposed
+        if (!Slots.liveWidget(active)) return null;
         aBW project = Slots.windowOf(active.FAD()); // focused widget inside the main window
         return project == null ? Slots.windowOf(active) : project;
     }
@@ -141,13 +141,13 @@ public final class QuickInsertHooks {
         dpN display = dpN.TVZ(); // GUI event dispatcher
         if (window == null || display == null || !display.isEventDispatchThread()) return null;
         duG widget = display.cfM(window); // registered widget for this native handle
-        if (widget == null || widget.ZTl()) return null; // disposed
+        if (!Slots.liveWidget(widget)) return null;
         aBW project = Slots.windowOf(widget.FCz()); // current focus within the window
         return project == null ? Slots.windowOf(widget) : project;
     }
 
     private static void fire(aBW window, int[] slots) {
-        if (window == null || window.ZTl()) { // disposed window
+        if (!Slots.liveWidget(window)) {
             Slots.error("Quick Insert: select a project window first");
             return;
         }
