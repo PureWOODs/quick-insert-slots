@@ -75,9 +75,10 @@ build was verified from a clean clone (see below).
   (the reflection attempt was removed).
 - Bitwig locks `helper.jar` while it runs.
 - Executing anything from a **CRLF worktree** changes the package bytes: a Windows checkout with
-  `core.autocrlf=true` rewrites all text files, which made the local zip 51,472 B instead of ~49.9 KB
-  and changed its checksum. `.gitattributes` now pins `* text=auto eol=lf`; if a repo still has an
-  older checkout, run `git rm --cached -r . ; git reset --hard` (or re-clone) to get LF back.
+  `core.autocrlf=true` rewrites all text files. Measured effect on this package: 51,472 B from a CRLF
+  worktree vs 51,350 B from an LF one, and a different checksum. `.gitattributes` now pins
+  `* text=auto eol=lf`; an older checkout needs `git rm --cached -r . ; git reset --hard` (or a
+  re-clone) before packaging.
 - The Launcher's anonymous GitHub API quota is 60 requests/hour per IP; a shared proxy exhausts it and
   the UI then says "Couldn't check for updates."
 - While Bitwig runs it holds `helper.jar` and the frameworks' jars open. javac then prints
@@ -100,7 +101,7 @@ Verified on 2026-12-06 from a **clean clone** of this repository, using the save
   MIDI bindings and notices were exercised by hand.
 
 Size note: the published 0.11.4 zip is 49,887 B and carries one combined 22,691 B README. A package
-made today is slightly **larger** (51,472 B) even though the docs are split into two smaller files,
-because that local run came from a CRLF checkout (see the pitfall above). From an LF worktree the
-package lands near the published size; the next release should be cut from a fresh LF clone and the
-new checksum recorded.
+made from an LF clone today is 51,350 B (SHA256 `ca0ba5be521ee5f4264517c87eaf5ad46d22dd094d0058dd390962d01b3acd78`)
+because it carries both READMEs — `README.md` 14,768 B plus `README.zh-CN.md` 10,741 B = 25,509 B of
+docs instead of 22,691 B. That is expected; a CRLF worktree adds another ~120 B (see the pitfall
+above). Cut the next release from a fresh LF clone and record its checksum.
