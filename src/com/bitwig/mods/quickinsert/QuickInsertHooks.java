@@ -17,6 +17,7 @@ import bitwig.obf.eoU; // key definitions by code
 import bitwig.obf.jsd; // device
 import com.bitwig.flt.app.CHR; // application and focused widget
 import com.bitwig.win32_windowing_system.Win32TopLevelWindowHandle;
+import com.bitwig.windowing_system.TopLevelWindowHandle;
 import bml.api.Arg;
 import bml.api.At;
 import bml.api.Hook;
@@ -64,6 +65,13 @@ public final class QuickInsertHooks {
                                 @Arg(1) boolean capsLock, @Arg(2) int third, @Arg(3) int flag,
                                 @Arg(4) int code, @Arg(5) int character, @Arg(6) boolean repeat,
                                 @Arg(7) int eighth, @Arg(8) boolean ninth) {
+        // The manifest requires the concrete type at the bridge. Only capture the public
+        // interface in the queued task: the Win32 class is package-private in the runtime jar.
+        receiveKey(window, modifiers, capsLock, code, character, repeat);
+    }
+
+    private static void receiveKey(TopLevelWindowHandle window, int modifiers, boolean capsLock,
+                                   int code, int character, boolean repeat) {
         try {
             if (repeat || code <= 0 || (code >= 115 && code <= 123)) return; // modifier and lock block
             if (capsLock && Slots.keysStandAside()) return;
@@ -89,13 +97,17 @@ public final class QuickInsertHooks {
     public static List<?> keyShortcut(@Return List<?> found, @This dRp shortcuts, @Arg(0) eoR press) {
         if (found == null || found.isEmpty() || press == null) return found;
         try {
-            if (!Slots.mappedKeysTakePriority() || MidiBindings.session() != null) return found;
             if (press.lYc() && Slots.keysStandAside()) return found; // Caps Lock
+            eoO physical = press.wGc(); // physical key assembled by the Win32 event handler
+            eoO logical = press.IwV(); // logical key used by Bitwig's shortcut matcher
+            if (MidiBindings.session() != null) {
+                return canLearnKey(physical) || canLearnKey(logical) ? List.of() : found;
+            }
+            if (!Slots.mappedKeysTakePriority()) return found;
             var modifiers = press.TMF(); // modifier state
             if (modifiers == null) return found;
-            // Win32 supplies the physical key, and the shortcut matcher also uses the logical key.
             // Keep the shortcut suppressed on repeat even though Quick Insert only fires on key down.
-            if (isMapped(press.wGc(), modifiers.MIO) || isMapped(press.IwV(), modifiers.MIO)) return List.of();
+            if (isMapped(physical, modifiers.MIO) || isMapped(logical, modifiers.MIO)) return List.of();
         } catch (RuntimeException | AssertionError | LinkageError failure) {
             Slots.probe("Quick Insert: could not check shortcut (" + failure + ")");
         }
@@ -103,7 +115,13 @@ public final class QuickInsertHooks {
     }
 
     private static boolean isMapped(eoO key, int modifiers) {
-        return key != null && !key.MRY() && MidiBindings.slotsForKey(key.cfM(), modifiers).length != 0;
+        return canLearnKey(key) && MidiBindings.slotsForKey(key.cfM(), modifiers).length != 0;
+    }
+
+    private static boolean canLearnKey(eoO key) {
+        if (key == null || key.MRY()) return false; // modifier key
+        int code = key.cfM(); // canonical key code
+        return code > 0 && (code < 115 || code > 123); // exclude the lock and modifier block
     }
 
     private static String name(eoO key, int code, int character, int modifiers) {
@@ -135,7 +153,7 @@ public final class QuickInsertHooks {
         return project == null ? Slots.windowOf(active) : project;
     }
 
-    private static aBW projectWindow(Win32TopLevelWindowHandle window) {
+    private static aBW projectWindow(TopLevelWindowHandle window) {
         dpN display = dpN.TVZ(); // GUI event dispatcher
         if (window == null || display == null || !display.isEventDispatchThread()) return null;
         duG widget = display.cfM(window); // registered widget for this native handle
