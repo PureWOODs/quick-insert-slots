@@ -47,17 +47,24 @@ The chain is: `modkit compile-jar` → `javac --release 21 -proc:none -encoding 
 → `modkit finish` (strips `@Hook` annotations, rewrites `bitwig.obf.*` to real names, writes
 `hooks.json`) → `jar`.
 
-**The source is written in Bitwig 6.1.4 obfuscated names.** Compiling it needs a compile jar made
-from a 6.1.4 `bitwig.jar`. On this machine a ready one exists at
-`D:\dhs\new1\modbuild\compile.jar`; pass `-CompileJar` to reuse it:
+**The source is written in Bitwig 6.1.4 obfuscated names**, so the whole chain needs a 6.1.4
+`bitwig.jar`:
+
+- `compile-jar` turns it into the compile classpath;
+- `modkit finish` validates every hook target against it (`… is not in the Bitwig jar this mod is
+  built against` otherwise).
+
+On this machine both exist:
 
 ```powershell
-... -File scripts\build.ps1 -CompileJar D:\dhs\new1\modbuild\compile.jar
+$jar = 'D:\dhs\new1\modbuild\bw614\bitwig.jar'            # saved 6.1.4 jar
+$cmp = 'D:\dhs\new1\modbuild\compile.jar'                 # compile jar made from it
+... -File scripts\build.ps1 -BitwigJar $jar -CompileJar $cmp
 ```
 
-Compiling against a different Bitwig version fails in javac with `cannot find symbol` for the
-obfuscated classes — that is expected, not a source bug. It also means the built `helper.jar` runs
-on other 6.1.x versions only through Patchbay's map packs.
+`build.ps1` uses `-BitwigJar` for `finish` and defaults to that saved jar when it is present.
+Pointing it at the installed 6.1.7 `bitwig.jar` makes `finish` fail with the error above — that is
+expected, not a source bug. The built `helper.jar` runs on 6.1.7 through Patchbay's map packs.
 
 ## Environment (author's machine)
 

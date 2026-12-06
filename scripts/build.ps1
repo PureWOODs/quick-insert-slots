@@ -28,7 +28,12 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if (-not $Work) { $Work = Join-Path ([IO.Path]::GetTempPath()) 'quick-insert-slots-build' }
-if (-not $BitwigJar) { $BitwigJar = Join-Path $BitwigBin 'bitwig.jar' }
+if (-not $BitwigJar) {
+    # prefer a saved 6.1.4 jar: the source is written in 6.1.4 names and `modkit finish` validates
+    # the hook targets against whatever jar it is given
+    $saved614 = 'D:\dhs\new1\modbuild\bw614\bitwig.jar'
+    if (Test-Path $saved614) { $BitwigJar = $saved614 } else { $BitwigJar = Join-Path $BitwigBin 'bitwig.jar' }
+}
 
 foreach ($p in @("$Jdk\javac.exe", $BitwigJar, "$BitwigBin\libs.jar", "$Bml\modkit\bml-api.jar", "$Bml\modkit\bml-modkit.jar")) {
     if (-not (Test-Path $p)) { throw "missing: $p" }

@@ -1,7 +1,11 @@
 # Building Quick Insert Slots
 
-This mod has no hooks: it only registers actions, a panel and a settings section, so it needs
-nothing but a compiler and the framework jars it already depends on.
+> **Read `AGENTS.md` and `docs/status.md` first.** They describe the current sources (which do have
+> hooks), the one-command scripts in `scripts\`, and the 6.1.4-jar requirement. This file keeps the
+> manual, step-by-step version of the same chain.
+
+Since 0.11.3 the mod declares hooks (MIDI in, keyboard in, key press, shortcut lookup, device
+selection), so `modkit finish` needs the **same 6.1.4 `bitwig.jar`** the compile jar was made from.
 
 ## What you need
 

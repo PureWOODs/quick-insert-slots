@@ -40,8 +40,11 @@ $version = $manifest.mod.version
 $stage = Join-Path $Work 'stage'
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 Copy-Item (Join-Path $RepoRoot 'build') (Join-Path $stage $id) -Recurse -Force
-# the full README travels inside the package (the one a user sees after importing)
-Copy-Item (Join-Path $RepoRoot 'README.md') (Join-Path $stage "$id\README.md") -Force
+# the docs travel inside the package (the ones a user sees after importing)
+foreach ($doc in @('README.md', 'README.zh-CN.md')) {
+    $from = Join-Path $RepoRoot $doc
+    if (Test-Path $from) { Copy-Item $from (Join-Path $stage "$id\$doc") -Force }
+}
 
 # ZipDir: java scripts\ZipDir.java <stageFolder> <outZip>
 $tools = Join-Path $Work 'tools'
@@ -65,21 +68,27 @@ $size = (Get-Item $zip).Length
 # optional: validate with Patchbay's own checker when the control jar is available
 $control = Join-Path $Bml 'loader\app\bml-control.jar'
 if (Test-Path $control) {
-    $checkSrc = Join-Path $Work 'checksrc'
+    $checkSrc = Join-Path (Join-Path $Work 'checksrc') 'dev\bitwigre\bml'
     New-Item -ItemType Directory -Force -Path $checkSrc | Out-Null
-    @'
+    # ModInstaller is package-private, so the probe lives in its package.
+    # Write without a BOM: PowerShell 5.1's Set-Content -Encoding UTF8 emits one and javac rejects it
+    $checkCode = @'
+package dev.bitwigre.bml;
+
 import java.nio.file.Path;
+
 public final class CheckMod {
     public static void main(String[] a) throws Exception {
-        var checked = dev.bitwigre.bml.ModInstaller.check(Path.of(a[0]), Path.of(a[1]));
+        var checked = ModInstaller.check(Path.of(a[0]), Path.of(a[1]));
         System.out.println("CHECK_OK " + checked.id() + " " + checked.version());
     }
 }
-'@ | Set-Content (Join-Path $checkSrc 'CheckMod.java') -Encoding UTF8
+'@
+    [IO.File]::WriteAllText((Join-Path $checkSrc 'CheckMod.java'), $checkCode, (New-Object System.Text.UTF8Encoding($false)))
     & "$Jdk\javac.exe" --release 21 -cp $control -d $tools (Join-Path $checkSrc 'CheckMod.java')
     if ($LASTEXITCODE -eq 0) {
         $modsDir = Join-Path $Work 'mods'
         New-Item -ItemType Directory -Force -Path $modsDir | Out-Null
-        & "$Jdk\java.exe" -cp "$tools;$control" CheckMod $zip $modsDir
+        & "$Jdk\java.exe" -cp "$tools;$control" dev.bitwigre.bml.CheckMod $zip $modsDir
     }
 }

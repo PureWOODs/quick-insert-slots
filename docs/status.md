@@ -78,8 +78,18 @@ build was verified from a clean clone (see below).
 
 ## Verification record
 
-- Build from a clean clone of the repo: **PASS** — `scripts\build.ps1` with the 6.1.4 compile jar.
-- Package check with Patchbay's own `ModInstaller.check`: **PASS** — `CHECK_OK quick-insert-slots 0.11.4`.
-- Loader prepare of the mod + its four frameworks: **PASS** — `PREPARE_OK … mods=5`.
+Verified on 2026-12-06 from a **clean clone** of this repository, using the saved 6.1.4 jar
+`D:\dhs\new1\modbuild\bw614\bitwig.jar` (SHA256 `f4c3eb32…661719`) and the compile jar made from it:
+
+- `scripts\build.ps1` → `MODKIT_FINISH_OK hooks=5 non_public=5 classes_rewritten=8`, `helper.jar`
+  39,273 B; its 20 class entries are **byte-identical** to the `helper.jar` shipped in 0.11.4.
+- `scripts\package.ps1` → `ZIP_OK`, then Patchbay's own checker: `CHECK_OK quick-insert-slots 0.11.4`.
+- `loader\prepare-mod.cmd <bitwigBin> <stage>` for the mod plus its four frameworks →
+  `PREPARE_OK loader=0.36.0-dev.17 runtime_build=windows-6.1.7 Bitwig=6.1.7 mods=5 transforms=63
+  replacement_classes=54`.
 - Runtime: 0.11.4 installed and used by the author on Bitwig 6.1.7; panel, menus, key bindings,
   MIDI bindings and notices were exercised by hand.
+
+Note: the package produced from the split READMEs is slightly smaller than the published 0.11.4 zip
+(51,471 B vs 49,887 B) because the published one still carried the old combined README; the next
+release will carry `README.md` + `README.zh-CN.md`.
