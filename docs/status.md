@@ -51,7 +51,8 @@ build was verified from a clean clone (see below).
 3. **Leftover tag** `v0.1.4` on GitHub (its release was deleted without the tag).
 4. **Per-slot management in the settings page** was built and then removed at the author's request;
    do not re-add without asking.
-5. The in-package `README.md` is a copy of the repo one — remember to refresh it when packaging.
+5. Nothing else is known to be pending. `package.ps1` copies `README.md` **and** `README.zh-CN.md`
+   into the package itself, so the in-package docs never need hand-editing.
 
 ## Pitfalls already paid for
 
@@ -73,8 +74,15 @@ build was verified from a clean clone (see below).
 - Bitwig caches action names at registration: renaming an action at runtime does not update the menu
   (the reflection attempt was removed).
 - Bitwig locks `helper.jar` while it runs.
+- Executing anything from a **CRLF worktree** changes the package bytes: a Windows checkout with
+  `core.autocrlf=true` rewrites all text files, which made the local zip 51,472 B instead of ~49.9 KB
+  and changed its checksum. `.gitattributes` now pins `* text=auto eol=lf`; if a repo still has an
+  older checkout, run `git rm --cached -r . ; git reset --hard` (or re-clone) to get LF back.
 - The Launcher's anonymous GitHub API quota is 60 requests/hour per IP; a shared proxy exhausts it and
   the UI then says "Couldn't check for updates."
+- While Bitwig runs it holds `helper.jar` and the frameworks' jars open. javac then prints
+  `AccessDeniedException` on the *framework* jars and `bml-control.jar` while closing them; the
+  compile, `modkit finish` and the package check still succeed. Stop Bitwig for a silent build.
 
 ## Verification record
 
@@ -82,7 +90,8 @@ Verified on 2026-12-06 from a **clean clone** of this repository, using the save
 `D:\dhs\new1\modbuild\bw614\bitwig.jar` (SHA256 `f4c3eb32…661719`) and the compile jar made from it:
 
 - `scripts\build.ps1` → `MODKIT_FINISH_OK hooks=5 non_public=5 classes_rewritten=8`, `helper.jar`
-  39,273 B; its 20 class entries are **byte-identical** to the `helper.jar` shipped in 0.11.4.
+  39,273 B. The jar holds 20 entries — 14 `.class` files plus `META-INF/MANIFEST.MF` and directory
+  entries — and all 14 class files are **byte-identical** to the `helper.jar` shipped in 0.11.4.
 - `scripts\package.ps1` → `ZIP_OK`, then Patchbay's own checker: `CHECK_OK quick-insert-slots 0.11.4`.
 - `loader\prepare-mod.cmd <bitwigBin> <stage>` for the mod plus its four frameworks →
   `PREPARE_OK loader=0.36.0-dev.17 runtime_build=windows-6.1.7 Bitwig=6.1.7 mods=5 transforms=63
@@ -90,6 +99,8 @@ Verified on 2026-12-06 from a **clean clone** of this repository, using the save
 - Runtime: 0.11.4 installed and used by the author on Bitwig 6.1.7; panel, menus, key bindings,
   MIDI bindings and notices were exercised by hand.
 
-Note: the package produced from the split READMEs is slightly smaller than the published 0.11.4 zip
-(51,471 B vs 49,887 B) because the published one still carried the old combined README; the next
-release will carry `README.md` + `README.zh-CN.md`.
+Size note: the published 0.11.4 zip is 49,887 B and carries one combined 22,691 B README. A package
+made today is slightly **larger** (51,472 B) even though the docs are split into two smaller files,
+because that local run came from a CRLF checkout (see the pitfall above). From an LF worktree the
+package lands near the published size; the next release should be cut from a fresh LF clone and the
+new checksum recorded.

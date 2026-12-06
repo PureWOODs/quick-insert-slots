@@ -1,0 +1,9 @@
+# Keep the worktree LF everywhere. Without this, a Windows checkout with core.autocrlf=true rewrites
+# every text file to CRLF and packaging then produces different bytes (and different checksums) than
+# the release that was built from an LF worktree.
+* text=auto eol=lf
+
+*.jar binary
+*.zip binary
+*.png binary
+*.ico binary
