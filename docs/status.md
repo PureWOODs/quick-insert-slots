@@ -4,9 +4,9 @@ Last updated: 2026-12-06.
 
 ## Where the project stands
 
-- Published version: **0.11.4** (GitHub release `v0.11.4`, assets `quick-insert-slots-0.11.4.zip`
-  49,887 B, SHA256 `aa32cf2cbc72c0ffc1fbed0d8045b2cbeee35cc51d2acc7759431898cfac5f2c`, and
-  `SHA256SUMS-0.11.4.txt`). An older release `v0.1.3` is kept deliberately for its history.
+- Published version: **0.11.5** (GitHub release `v0.11.5`, assets `quick-insert-slots-0.11.5.zip`
+  59,819 B, SHA256 `1a20068f46280b9f422098d36eedb09c73228f7a6cb4cffa9473b7d6fa78eb5b`, and
+  `SHA256SUMS-0.11.5.txt`).
 - The mod runs on Bitwig **6.1.4 – 6.1.7 Windows x64** (built against 6.1.4; Patchbay's maps carry
   it forward). macOS and Linux are untested.
 - Needs Patchbay/BML 0.36.0-dev.13 or newer plus the four frameworks listed in `AGENTS.md`.
@@ -39,6 +39,8 @@ settings file before reporting success, using the loader's settings file field t
   helper with five hooks.
 - `0.11.4` — documentation only: the full README ships inside the zip; READMEs split into
   `README.md` (English, default) and `README.zh-CN.md`.
+- `0.11.5` — fixes panel clicks and keyboard Map learning, adds a default-on shortcut priority
+  setting, and improves slot persistence and input routing. Both READMEs now walk through panel Map.
 
 **Repository caveat:** until 2026-12-06 the committed `src/` was still the 0.1.4-era five files, so
 the repo could not rebuild the released jar. The sources were synced in the handover commit and the
@@ -88,6 +90,13 @@ build was verified from a clean clone (see below).
 - While Bitwig runs it holds `helper.jar` and the frameworks' jars open. javac then prints
   `AccessDeniedException` on the *framework* jars and `bml-control.jar` while closing them; the
   compile, `modkit finish` and the package check still succeed. Stop Bitwig for a silent build.
+
+## Published 0.11.5 verification record
+
+- Built against 6.1.4, checked with `CHECK_OK quick-insert-slots 0.11.5`, and prepared with BML
+  0.36.0-dev.17 for Bitwig 6.1.7 alongside the four required frameworks.
+- The author tested the release's keyboard fix on 6.1.7. Map learned D; pressing D again inserted
+  the plug-in and suppressed the original Bitwig shortcut.
 
 ## Published 0.11.4 verification record
 

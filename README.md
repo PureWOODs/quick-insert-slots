@@ -6,49 +6,41 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-A Shortcut Buddy for Bitwig, built on the BML mod kit: a grid of slots, each holding something you
-can insert into a track — a Bitwig device, a preset, a whole chain, or a plug-in. Insert it with a
-click in the panel, a right-click in the device menu, a key you bind, or the Commander.
+Save up to 64 Bitwig devices, presets, device chains, or plug-ins for quick insertion. Click a
+slot in the **Quick Insert** panel, run its action from the device menu or Commander, or trigger
+it with a keyboard key, MIDI note, or CC. Slots and mappings are shared across projects.
 
-The point of it is speed on the keyboard: give your few most-used plug-ins, presets and chains a slot
-each, bind each slot to a key in **Settings → Shortcuts**, and one key press puts that thing into the
-track you are on — no browser, no mouse, no hunting through the device panel.
-
-There is no Bitwig device to put on a track and nothing to route: the slots live in the mod, and the
-panel is where you see them all.
-
-> **This mod needs [Patchbay](https://github.com/shaboogen-dev/Patchbay)** — an open-source (MIT)
-> third-party mod loader for Bitwig, not made by Bitwig. A mod is a folder that Patchbay loads into
-> Bitwig when it starts; Bitwig's own installation is never modified. Without Patchbay this zip does
-> nothing.
+Requires [Patchbay](https://github.com/shaboogen-dev/Patchbay), an open-source mod loader for
+Bitwig Studio.
 
 ## Quick start
 
-1. Install [Patchbay](https://github.com/shaboogen-dev/Patchbay) 0.36 or newer, import this zip, start Bitwig.
+1. Import the [0.11.5 ZIP](https://github.com/PureWOODs/quick-insert-slots/releases/download/v0.11.5/quick-insert-slots-0.11.5.zip)
+   into Patchbay and launch Bitwig from Patchbay.
 2. Right-click a plug-in, a device or a preset in Bitwig's browser → **Add to Next Empty Slot**
    (or **Quick Insert ▸ Save to Slot NN**).
-3. **Settings → Shortcuts**, search "Quick Insert", and give `Slot 01` a key — `Ctrl+Alt+1` is a good one.
-4. Press that key on any track: the thing lands in the track's chain — instruments at the top, effects
-   at the end. No browser, no device panel, no mouse.
+3. Open the **Quick Insert** panel, select a track, and click the filled cell to try it.
+4. Right-click that cell to enter `map…`, then press a key such as **D**. Once the cell shows **D**,
+   press it again to insert. By default, Quick Insert takes priority over the Bitwig shortcut on that key.
 
 ## Screenshots
 
 The panel — eight slots filled, each showing what it holds:
 
-![The Quick Insert panel with eight slots filled in Bitwig](docs/panel.png)
+![The Quick Insert panel with eight slots filled in Bitwig](https://raw.githubusercontent.com/PureWOODs/quick-insert-slots/v0.11.5/docs/panel.png)
 
 Saving from Bitwig's browser — right-click anything, then **Quick Insert → Save to Slot NN** or
 **Add to Next Empty Slot**:
 
-<img src="docs/menu.png" width="300" alt="Bitwig's browser context menu with Quick Insert submenu and Save to Slot entries">
+<img src="https://raw.githubusercontent.com/PureWOODs/quick-insert-slots/v0.11.5/docs/menu.png" width="300" alt="Bitwig's browser context menu with Quick Insert submenu and Save to Slot entries">
 
 The settings — every switch, and the three mouse gestures:
 
-<img src="docs/settings.png" width="620" alt="Quick Insert settings: slots shown, slots per row, text size, insert after the selected device, and the three mouse-gesture choices">
+<img src="https://raw.githubusercontent.com/PureWOODs/quick-insert-slots/v0.11.5/docs/settings.png" width="620" alt="Quick Insert settings: slots shown, slots per row, text size, insert after the selected device, and the three mouse-gesture choices">
 
 Each cell says what it follows at its top right — `map…` means it is waiting for a key, a pad or a knob:
 
-<img src="docs/panel-map.png" width="900" alt="The Quick Insert panel: sixteen slots, each cell showing its number, its contents and the key or MIDI control it follows">
+<img src="https://raw.githubusercontent.com/PureWOODs/quick-insert-slots/v0.11.5/docs/panel-map.png" width="900" alt="The Quick Insert panel: sixteen slots, each cell showing its number, its contents and the key or MIDI control it follows">
 
 ## Requirements
 
@@ -67,15 +59,14 @@ Each cell says what it follows at its top right — `map…` means it is waiting
 
 ## Download and install
 
-**Download [`quick-insert-slots-0.11.4.zip`](https://github.com/PureWOODs/quick-insert-slots/raw/main/dist/quick-insert-slots-0.11.4.zip)**
-(direct download, 49 KB). It is also attached to the
-[latest release](https://github.com/PureWOODs/quick-insert-slots/releases/latest) under *Assets*.
+**Download [`quick-insert-slots-0.11.5.zip`](https://github.com/PureWOODs/quick-insert-slots/releases/download/v0.11.5/quick-insert-slots-0.11.5.zip)**.
+The release page also includes a SHA-256 checksum. [Release v0.11.5](https://github.com/PureWOODs/quick-insert-slots/releases/tag/v0.11.5)
 
 1. Install [Patchbay / BML](https://github.com/shaboogen-dev/Patchbay) 0.36 or newer, and start it
    once so its mods folder exists.
 2. **Import the zip in Patchbay**: drag it onto the Patchbay window, or use its import button. It
    checks the package, copies it into `mods\quick-insert-slots`, and lists it among the mods.
-3. **Load Bitwig** from Patchbay, or start Bitwig again: the mod is there from the next run on.
+3. Close Bitwig before updating an existing install. Launch Bitwig from Patchbay after import.
 
 To get updates from inside Patchbay Launcher, add this repository as a source once: **Sources →
 Mods → + Add → `PureWOODs/quick-insert-slots` → Check**. The mod then appears under *Mods* with its
@@ -92,8 +83,8 @@ Then open Settings → **Mods** → **Quick Insert**:
 | Slots per row | `Auto`, or a fixed number of columns. |
 | Text size | Cell text scale. |
 | Insert after the selected device | Effects go right behind the device the track has selected; instruments still land at the top of the chain. |
-| Insert into all selected tracks | Every selected track is filled, one insertion each — undo takes them back one at a time. |
-| Trigger every slot bound to one control | One note or knob fires every cell bound to it, in slot order; off = only the lowest-numbered one. |
+| Insert into all selected tracks | On by default. Each selected track gets its own insertion and undo step. |
+| Trigger every slot bound to one control | Run all matching slots in slot order. Turn it off to run only the lowest-numbered match. |
 | Caps Lock disables key bindings | With Caps Lock on, Bitwig uses the computer keyboard as a MIDI keyboard, so bound keys play notes instead of inserting. |
 | Mapped keys override Bitwig shortcuts | On by default. A keyboard key mapped from a panel cell takes priority over Bitwig shortcuts on the same key. Turn off to let both run. |
 | Mouse button to map / to clear / to unmap | The three gestures: right-click, Shift / Ctrl / Alt + right-click, middle-click, Shift / Ctrl + middle-click. |
@@ -102,16 +93,9 @@ Then open Settings → **Mods** → **Quick Insert**:
 The panel itself is offered as **Quick Insert** by whichever panel layout mod you use (Framework:
 Panels, or Panel: Streamlined Views with its view switcher).
 
-<details>
-<summary>Installing without Patchbay</summary>
-
-Unzip the release zip so that `mods\quick-insert-slots\mod.json` exists next to the frameworks, then
-start Bitwig. That is what Patchbay does for you, minus the version checks.
-</details>
-
 ## Filling a slot
 
-Right-click anything in Bitwig's browser — a device, a preset, a plug-in, a sample — and pick
+Right-click a device, preset, chain or plug-in in Bitwig's browser and pick
 **Add to Next Empty Slot**, or **Quick Insert ▸ Save to Slot NN** to choose the slot yourself. What gets stored is the file
 behind the browser item, so the slot keeps working when the browser is closed or the item is filtered
 away.
@@ -122,7 +106,7 @@ Two things worth knowing:
   slot like anything else.
 - **A VST3 that is a bundle folder is stored by its module**, not by the folder: Bitwig cannot load
   a folder, and asking it to gives *could not read metadata … LoadLibrary … Error code: 5*. This mod
-  picks `Contents\<arch>\<name>.vst3` on its own.
+  looks under `Contents\x86_64-win`.
 
 ## Using a slot
 
@@ -139,27 +123,15 @@ show, so fewer slots now means the rest come back unchanged.
 
 ### Where a slot goes
 
-Everything goes through Bitwig's own drop: an instrument lands at the top of the chain, an effect at
-the end of it, and a chain or preset is merged the way dropping it on the device panel merges it.
-**Insert after the selected device** (off by default) moves that end of the chain: an effect then
-goes right behind the device the track has selected, while an instrument still starts the chain.
-Placing an effect yourself, right after the device the track has selected, was built and then
-dropped again: Bitwig's own choice kept beating it, and an index taken from a selected device could
-put an instrument among the effects.
+Quick Insert uses Bitwig's device insertion rules. **Insert after the selected device** is on by
+default and asks Bitwig to insert after the selected device when that placement is valid.
 
-**Which track it goes into.** A click in the panel, a key, or the Commander without a device in
-context fills the first selected track with a device chain. Turn on **Settings → Mods → Quick
-Insert → Insert into all selected tracks** and it fills every selected track instead — one click for
-a whole selection of tracks. Each track is its own insertion, so Bitwig's undo takes them back one
-at a time. Right-clicking a device always means that device's own chain, whatever the setting says.
+**Track selection.** Panel clicks and keyboard triggers insert into selected tracks with device
+chains. Turn off **Insert into all selected tracks** to use only the first eligible track.
+The device context menu targets the chain of the device you right-clicked.
 
-**What the notice says.** Nothing is reported until Bitwig has actually taken the drop: the
-insertion reports its own outcome, so a plug-in that fails to load (a licence prompt, a missing
-dependency) says *could not insert …* instead of a "inserted" that never happened. The report is
-the insertion's own listener — `lBQ`, not the bare `oRV` the method's signature suggests: Bitwig
-casts the listener it is given to `lBQ` inside, and a plain `oRV` throws there and nothing is
-inserted. Turn the notices off under **Settings → Mods → Quick Insert → Show a notice when a slot
-is used**; the mod log keeps every line either way.
+**Notifications.** With **Show a notification** enabled, success is reported after Bitwig
+completes insertion. A missing file or a failed insertion still shows an error.
 
 ### Clearing a slot
 
@@ -171,9 +143,7 @@ come back unchanged.
 
 ### A note, a key or a knob
 
-Since 0.11.3 a slot can follow a key, a MIDI note or a control change instead of a Bitwig shortcut.
-The panel screenshot above shows it: `map…` is waiting, `Ctrl+Q`, `R`, `D`, `E` are what those cells
-follow.
+Panel Map binds a keyboard key, a MIDI note, or a MIDI control change directly to a slot.
 
 1. **Right-click** a cell — its top right says *map…* and it waits (right-click again to stop).
 2. Press the key, play the note or move the knob; the corner then shows what it follows
@@ -186,8 +156,10 @@ fire. Messages are read where Bitwig hands them to the input port, so track armi
 controller scripts do not matter; a note counts once per press and a control change once per crossing
 of the midpoint. With **Caps Lock** on, Bitwig uses the computer keyboard as a MIDI keyboard, so bound
 keys stand aside then. The shortcut system still works as before — `Slot NN` are ordinary actions you
-can bind in Settings → Shortcuts — the two ways live side by side. The in-package README has the full
-rules.
+can bind in **Settings → Shortcuts**. When **Mapped keys override Bitwig shortcuts** is on
+(the default), a key learned through Map triggers the slot and suppresses the matching Bitwig
+shortcut. Turn it off to let both run. For a keyboard mapping, leave Caps Lock off while learning
+unless you have disabled Caps Lock pass-through.
 
 ### Sharing a key with another action
 
@@ -215,7 +187,6 @@ edited slot or control as a single record.
 
 ## Limits
 
-- One target track: the first selected track (or the chain of the device the menu was opened on).
 - No drag and drop reordering of slots; re-save into a slot to change it.
 - The panel fills its space rather than scrolling: with 64 slots in a short panel the cells get
   small. Use fewer slots on show, or give the panel more height.

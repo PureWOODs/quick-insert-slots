@@ -1,1 +1,2 @@
 aa32cf2cbc72c0ffc1fbed0d8045b2cbeee35cc51d2acc7759431898cfac5f2c  quick-insert-slots-0.11.4.zip
+1a20068f46280b9f422098d36eedb09c73228f7a6cb4cffa9473b7d6fa78eb5b  quick-insert-slots-0.11.5.zip
