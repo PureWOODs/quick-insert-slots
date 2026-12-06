@@ -101,7 +101,12 @@ Verified on 2026-12-06 from a **clean clone** of this repository, using the save
   MIDI bindings and notices were exercised by hand.
 
 Size note: the published 0.11.4 zip is 49,887 B and carries one combined 22,691 B README. A package
-made from an LF clone today is 51,350 B (SHA256 `ca0ba5be521ee5f4264517c87eaf5ad46d22dd094d0058dd390962d01b3acd78`)
-because it carries both READMEs — `README.md` 14,768 B plus `README.zh-CN.md` 10,741 B = 25,509 B of
-docs instead of 22,691 B. That is expected; a CRLF worktree adds another ~120 B (see the pitfall
-above). Cut the next release from a fresh LF clone and record its checksum.
+made from an LF clone today is **~51.35–51.40 KB** (measured 51,350 / 51,370 on two runs) because it
+carries both docs — `README.md` 14,768 B plus `README.zh-CN.md` 10,741 B = 25,509 B instead of
+22,691 B. That is expected.
+
+The package is **not bit-reproducible**: `jar` stamps entry times and the copied docs get the current
+mtime, so two runs differ by a few tens of bytes and produce different SHA256 values. What *is*
+reproducible is the compiled content — the 14 class files inside `helper.jar` are byte-identical to
+the shipped 0.11.4 jar. Record each release's checksum from the run that produced the uploaded file.
+A CRLF worktree adds another ~120 B on top (see the pitfall above).
