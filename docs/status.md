@@ -1,0 +1,85 @@
+# Status and handover notes
+
+Last updated: 2026-12-06.
+
+## Where the project stands
+
+- Published version: **0.11.4** (GitHub release `v0.11.4`, assets `quick-insert-slots-0.11.4.zip`
+  49,887 B, SHA256 `aa32cf2cbc72c0ffc1fbed0d8045b2cbeee35cc51d2acc7759431898cfac5f2c`, and
+  `SHA256SUMS-0.11.4.txt`). An older release `v0.1.3` is kept deliberately for its history.
+- The mod runs on Bitwig **6.1.4 – 6.1.7 Windows x64** (built against 6.1.4; Patchbay's maps carry
+  it forward). macOS and Linux are untested.
+- Needs Patchbay/BML 0.36.0-dev.13 or newer plus the four frameworks listed in `AGENTS.md`.
+
+## What the mod does (short)
+
+Up to 64 slots; each slot remembers a device/preset/chain/plug-in file. Insert it by clicking a
+panel cell, from the device menu (`Quick Insert ▸ Slot NN`), from the browser menu (`Save to Slot
+NN` / `Add to Next Empty Slot` / `Clear Slot NN`), from a keyboard shortcut, or from a MIDI note/CC
+bound with a right-click (`map…`). Effects can optionally go right after the selected device;
+insertion can target all selected tracks; notices are optional.
+
+Settings value ids (BML preferences, section `quick_insert`): `quick_insert_slots_shown`,
+`quick_insert_slots_per_row`, `quick_insert_text_scale`, `quick_insert_insert_after_selected`,
+`quick_insert_insert_all_selected`, `quick_insert_trigger_all`, `quick_insert_caps_lock`,
+`quick_insert_mouse_map`, `quick_insert_mouse_clear`, `quick_insert_mouse_unmap`,
+`quick_insert_notify`.
+
+Slot storage lives in the mod's own BML settings: `slots.count`, `slot.<n>.path`, `slot.<n>.path.alt`,
+`slot.<n>.source`, `slot.<n>.name`, `slot.<n>.kind`, `slot.<n>.binding`.
+
+## History worth knowing
+
+- `0.1.x` — plain quick-insert slots (actions only, then panel grid).
+- `0.11.3` — MIDI learn (note/CC), three mouse gestures, panel title with layout, `QuickInsertHooks`
+  helper with five hooks.
+- `0.11.4` — documentation only: the full README ships inside the zip; READMEs split into
+  `README.md` (English, default) and `README.zh-CN.md`.
+
+**Repository caveat:** until 2026-12-06 the committed `src/` was still the 0.1.4-era five files, so
+the repo could not rebuild the released jar. The sources were synced in the handover commit and the
+build was verified from a clean clone (see below).
+
+## Open items
+
+1. **Patchbay Launcher community list** — `arius77R/bitwig-mods-list` (`sources.json`) still does not
+   list `PureWOODs/quick-insert-slots`, so other users have to add the source by hand. A PR there is
+   an owner decision; the entry shape is
+   `{ "group": "mods", "repo": "PureWOODs/quick-insert-slots", "note": "…" }`.
+2. **macOS / Linux** — never tested; the manifest declares `windows`/`x64`. Supporting them means
+   testing the hooks against those jars.
+3. **Leftover tag** `v0.1.4` on GitHub (its release was deleted without the tag).
+4. **Per-slot management in the settings page** was built and then removed at the author's request;
+   do not re-add without asking.
+5. The in-package `README.md` is a copy of the repo one — remember to refresh it when packaging.
+
+## Pitfalls already paid for
+
+- `j2e.MRY(...)` is declared with `com.bitwig.base.async.oRV` but **casts the listener to
+  `com.bitwig.base.async.lBQ`**; passing an anonymous `oRV` throws
+  `ClassCastException: … Slots$1 cannot be cast to … lBQ` and nothing is inserted. Implement `lBQ`
+  (`taskCompleted()`, `cfM(Exception)`).
+- A custom panel widget must call `super` from every gesture callback it overrides
+  (`cfM(dJI release)` → `super.cfM(release)`, `FzB()` → `super.FzB()`), otherwise the mouse gesture
+  never ends and the cell looks dead.
+- `Set-Content -Encoding UTF8` writes a BOM in PowerShell 5.1 → javac `illegal character '\ufeff'`
+  and JSON `Expected JSON value at offset 0`. Write UTF-8 without BOM.
+- `Compress-Archive` writes backslashes → Patchbay rejects the zip (`it has an unsafe path`). Use
+  `scripts/ZipDir.java`.
+- A map pack's `map.json` `id` must equal its folder name (`Invalid map package schema/identity`).
+- Passing non-ASCII through a PowerShell here-string into python mangles `→ · …` into U+FFFD; write
+  files with python directly or use `\u` escapes.
+- `mod.version` lives at `mod.json` → `mod`, not at the top level.
+- Bitwig caches action names at registration: renaming an action at runtime does not update the menu
+  (the reflection attempt was removed).
+- Bitwig locks `helper.jar` while it runs.
+- The Launcher's anonymous GitHub API quota is 60 requests/hour per IP; a shared proxy exhausts it and
+  the UI then says "Couldn't check for updates."
+
+## Verification record
+
+- Build from a clean clone of the repo: **PASS** — `scripts\build.ps1` with the 6.1.4 compile jar.
+- Package check with Patchbay's own `ModInstaller.check`: **PASS** — `CHECK_OK quick-insert-slots 0.11.4`.
+- Loader prepare of the mod + its four frameworks: **PASS** — `PREPARE_OK … mods=5`.
+- Runtime: 0.11.4 installed and used by the author on Bitwig 6.1.7; panel, menus, key bindings,
+  MIDI bindings and notices were exercised by hand.

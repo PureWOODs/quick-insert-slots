@@ -18,6 +18,7 @@ import com.bitwig.base.io.z2y;
 import com.bitwig.flt.app.CHR; // the application window controller, the fallback for a notification
 import com.bitwig.flt.document.core.iface.RYd;
 import com.bitwig.flt.document.core.iface.pHd;
+import com.bitwig.flt.document.core.iface.clipboard.device.DeviceChainInsertionPoint;
 import com.bitwig.flt.document.core.iface.clipboard.device.IntelligentDeviceInsertionPoint;
 
 /**
@@ -55,7 +56,8 @@ final class Slots {
     private static final String SEEDED = "slots.seeded";
 
     /** The settings key that says whether a right-click on a cell empties it. */
-    private static final String CLEAR_ON_RIGHT_CLICK = "clear.right.click";
+    /** The settings key for the click that empties a cell, an index into the gestures. */
+    private static final String CLEAR_GESTURE = "mouse.clear";
 
     /** The settings key that says whether a slot goes into every selected track. */
     private static final String INSERT_IN_ALL = "insert.all.selected";
@@ -63,11 +65,38 @@ final class Slots {
     /** The settings key that says whether using a slot says so. */
     private static final String NOTIFY = "notify.enabled";
 
+    /** The settings key that says whether Caps Lock hands the keys back to Bitwig's note input. */
+    private static final String CAPS_ASIDE = "keys.caps.aside";
+
+    /** The settings key that says whether one control on several slots fires all of them. */
+    private static final String EVERY_BOUND = "bind.every";
+
+    /** The settings key that says whether a slot goes after the selected device. */
+    private static final String AFTER_SELECTED = "insert.after.selected";
+
     /** The settings key that says how many slots are on show. */
     private static final String SHOWN = "slots.count";
 
-    /** How many slots a fresh install shows. */
-    static final int DEFAULT_SHOWN = 4;
+    /** The settings key that says how many slots a row holds; zero asks for the shape that fits. */
+    private static final String ROW = "slots.row";
+
+    /** The settings key that says how large the cells are drawn, as a percentage of Bitwig's text. */
+    private static final String ZOOM = "panel.zoom";
+
+    /** The size a fresh install draws at, in percent. */
+    static final int DEFAULT_ZOOM = 100;
+
+    /** The settings keys for the clicks that learn and forget a binding: indices into the gestures. */
+    private static final String LEARN_GESTURE = "mouse.learn";
+    private static final String FORGET_GESTURE = "mouse.forget";
+
+    /** A right-click starts mapping, Ctrl + right-click empties, Shift + right-click unmaps. */
+    static final int DEFAULT_LEARN_GESTURE = 3;    // Right-click: learning, and the same click leaves it
+    static final int DEFAULT_CLEAR_GESTURE = 1;    // Ctrl + Right-click
+    static final int DEFAULT_FORGET_GESTURE = 0;   // Shift + Right-click
+
+    /** How many slots a fresh install shows: a 4 x 4 grid. */
+    static final int DEFAULT_SHOWN = 16;
 
     /** How many slots the panel and the menus offer, kept here so a menu does not read settings. */
     private static volatile int shown;
@@ -78,7 +107,23 @@ final class Slots {
     /** What wants to know when a slot changes: the panel, so it can redraw. */
     private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
 
+    /**
+     * The project window last seen: the panel's, or the one an action ran from. A pad arrives on
+     * the MIDI thread, where there is no window to ask, so the last one is remembered instead.
+     */
+    private static volatile bitwig.obf.aBW window;
+
     private Slots() {
+    }
+
+    /** Remembered for the pads: the next message from a bound control inserts into this window. */
+    static void rememberWindow(bitwig.obf.aBW found) {
+        if (found != null) window = found;
+    }
+
+    /** The window a pad inserts into, or null before any window was seen. */
+    static bitwig.obf.aBW window() {
+        return window;
     }
 
     // ------------------------------------------------------------------ counts and switches
@@ -111,21 +156,93 @@ final class Slots {
         return Math.max(1, Math.min(COUNT, count));
     }
 
-    /** Whether a right-click on a cell empties it: on, until turned off in the settings. */
-    static boolean clearsOnRightClick() {
-        return MOD.settings().getBoolean(CLEAR_ON_RIGHT_CLICK, true);
+    /**
+     * How many slots a row holds, or zero for the shape that fits the panel best. Kept apart from
+     * how many slots there are: a row of four with sixteen slots is four rows, not a grid of
+     * whatever is left over.
+     */
+    static int row() {
+        return Math.max(0, Math.min(COUNT, MOD.settings().getInt(ROW, 0)));
     }
 
-    /** Turns right-click clearing on or off, for a slot that is too easy to hit by accident. */
-    static void clearsOnRightClick(boolean on) {
-        MOD.settings().putBoolean(CLEAR_ON_RIGHT_CLICK, on);
+    static void row(int count) {
+        int clamped = Math.max(0, Math.min(COUNT, count));
+        MOD.settings().putInt(ROW, clamped);
         MOD.settings().flush();
-        probe("CLEAR_ON_RIGHT_CLICK: " + on);
+        changed();
+        probe("SLOTS_ROW: " + (clamped == 0 ? "auto" : String.valueOf(clamped)));
+    }
+
+    /** How large the panel draws its text: Bitwig's own size times this percentage. */
+    static int zoom() {
+        return Math.max(60, Math.min(240, MOD.settings().getInt(ZOOM, DEFAULT_ZOOM)));
+    }
+
+    static void zoom(int percent) {
+        int clamped = Math.max(60, Math.min(240, percent));
+        MOD.settings().putInt(ZOOM, clamped);
+        MOD.settings().flush();
+        changed();
+        probe("PANEL_ZOOM: " + clamped + "%");
+    }
+
+    static int gestureCount() {
+        return Gestures.count();
+    }
+
+    static String gestureName(int gesture) {
+        return Gestures.name(gesture);
+    }
+
+    /**
+     * The click that starts learning a key, as an index into the gestures the panel offers. A plain
+     * right-click: it is the click that does nothing else useful on a cell, and the same click again
+     * leaves learning, so one hand does it all.
+     */
+    static int learnGesture() {
+        int gesture = MOD.settings().getInt(LEARN_GESTURE, DEFAULT_LEARN_GESTURE);
+        return Math.max(0, Math.min(gestureCount() - 1, gesture));
+    }
+
+    static void learnGesture(int gesture) {
+        int clamped = Math.max(0, Math.min(gestureCount() - 1, gesture));
+        MOD.settings().putInt(LEARN_GESTURE, clamped);
+        MOD.settings().flush();
+        probe("MOUSE_LEARN: " + gestureName(clamped));
+        changed(); // the panel writes the gestures out: they follow a change at once
+    }
+
+    /** The click that forgets a binding; the same click as learning means one click does both. */
+    static int forgetGesture() {
+        int gesture = MOD.settings().getInt(FORGET_GESTURE, DEFAULT_FORGET_GESTURE);
+        return Math.max(0, Math.min(gestureCount() - 1, gesture));
+    }
+
+    static void forgetGesture(int gesture) {
+        int clamped = Math.max(0, Math.min(gestureCount() - 1, gesture));
+        MOD.settings().putInt(FORGET_GESTURE, clamped);
+        MOD.settings().flush();
+        probe("MOUSE_FORGET: " + gestureName(clamped));
+        changed();
+    }
+
+    /** The click that empties a cell: Ctrl and the right button, one step away from a plain right-click. */
+    static int clearGesture() {
+        int gesture = MOD.settings().getInt(CLEAR_GESTURE, DEFAULT_CLEAR_GESTURE);
+        return Math.max(0, Math.min(gestureCount() - 1, gesture));
+    }
+
+    static void clearGesture(int gesture) {
+        int clamped = Math.max(0, Math.min(gestureCount() - 1, gesture));
+        MOD.settings().putInt(CLEAR_GESTURE, clamped);
+        MOD.settings().flush();
+        probe("MOUSE_CLEAR: " + gestureName(clamped));
+        changed();
     }
 
     /** Whether one click puts the slot into every selected track instead of the first one. */
     static boolean insertsIntoAllSelected() {
-        return MOD.settings().getBoolean(INSERT_IN_ALL, false);
+        return MOD.settings().getBoolean(INSERT_IN_ALL, true);
     }
 
     /** Turns "insert into all selected tracks" on or off. */
@@ -133,6 +250,70 @@ final class Slots {
         MOD.settings().putBoolean(INSERT_IN_ALL, on);
         MOD.settings().flush();
         probe("INSERT_IN_ALL: " + on);
+    }
+
+    /**
+     * Whether a key binding stands aside while Caps Lock is on. On, because in that mode Bitwig uses
+     * the computer keyboard as a MIDI keyboard: the keys belong to the notes then, not to a slot.
+     */
+    static boolean keysStandAside() {
+        return MOD.settings().getBoolean(CAPS_ASIDE, true);
+    }
+
+    static void keysStandAside(boolean on) {
+        MOD.settings().putBoolean(CAPS_ASIDE, on);
+        MOD.settings().flush();
+        probe("KEYS_CAPS_ASIDE: " + on);
+    }
+
+    /**
+     * Whether one control bound to several slots inserts all of them, or only the first. On, because
+     * binding a pad to three cells is a way of saying "these three together".
+     */
+    static boolean firesEveryBound() {
+        return MOD.settings().getBoolean(EVERY_BOUND, true);
+    }
+
+    static void firesEveryBound(boolean on) {
+        MOD.settings().putBoolean(EVERY_BOUND, on);
+        MOD.settings().flush();
+        probe("BIND_EVERY: " + on);
+    }
+
+    /**
+     * Whether an effect goes right after the selected device rather than at the end of the chain.
+     *
+     * <p>Off, and the end of the chain is where Bitwig puts an effect; an instrument goes to the
+     * start of the chain either way, because that is the only place it belongs.
+     */
+    static boolean insertsAfterSelected() {
+        return MOD.settings().getBoolean(AFTER_SELECTED, true);
+    }
+
+    static void insertsAfterSelected(boolean on) {
+        MOD.settings().putBoolean(AFTER_SELECTED, on);
+        MOD.settings().flush();
+        probe("INSERT_AFTER_SELECTED: " + on);
+    }
+
+    /** The device Bitwig last reported as selected, or null. */
+    private static volatile jsd selected;
+
+    /**
+     * Remembers the device Bitwig has just selected, so a slot can be put next to it.
+     *
+     * <p>The chain widget is told this when the selection changes, and a mod has no way of asking
+     * the project which device is selected: this is the one place the answer passes by.
+     */
+    static void rememberDevice(jsd device) {
+        selected = device;
+        if (device == null) {
+            probe("DEVICE_SELECTED: nothing");
+            return;
+        }
+        FAu chain = device.xL();
+        probe("DEVICE_SELECTED: device " + (chain != null ? chain.cfM(device) : -1)
+              + " of " + (chain != null ? chain.rGR() : 0) + " in its chain");
     }
 
     /** Whether using a slot says so on screen: on, until turned off in the settings. */
@@ -441,11 +622,15 @@ final class Slots {
             return Outcome.MISSING;
         }
         IkS data = new IkS(List.of(new z2y(file)), java.util.Map.of());
-        // The intelligent point: an instrument goes to the start of the chain, an effect to its end.
-        // Placing by index was tried and taken out again: an index taken from the selected device
-        // put an instrument among the effects, and Bitwig's own placement is the better judge.
-        uGG point = new IntelligentDeviceInsertionPoint(chain);
+        uGG point = insertionPoint(chain);
         j2e insertion = point.cfM(data, point.UNj(data));
+        if (insertion == null && point instanceof DeviceChainInsertionPoint) {
+            // Bitwig will not put it there: the end of the chain has the last word, so nothing is
+            // lost by asking for a place.
+            probe("SLOT_PLACEMENT_REFUSED: " + name + " does not go after the selected device");
+            point = new IntelligentDeviceInsertionPoint(chain);
+            insertion = point.cfM(data, point.UNj(data));
+        }
         if (insertion == null) {
             probe("SLOT_REFUSED: " + path);
             notify("Quick Insert: Bitwig would not insert " + name);
@@ -475,6 +660,42 @@ final class Slots {
             probe("SLOT_LISTENER_ERROR: " + name + " " + problem);
         }
         return Outcome.QUEUED;
+    }
+
+    /**
+     * Where a slot goes.
+     *
+     * <p>After the selected device when one is selected and the setting asks for it, and at the end
+     * of the chain otherwise. Bitwig's own rule is used when the setting is off, and it is also the
+     * fallback: it is the only thing that knows what a device is, so a place Bitwig will not take
+     * never costs the insertion.
+     *
+     * <p>The place is asked for as a plain position ("before the device at this index"), never as
+     * "after the device at this index": Bitwig turns that second form into a replacement when the
+     * device dropped and the one it lands behind are the same kind, which is not what a slot means.
+     */
+    private static uGG insertionPoint(FAu chain) {
+        int count = chain.rGR();
+        jsd device = selected;
+        int index = device != null && device.xL() == chain ? chain.cfM(device) : -1;
+        boolean beside = index >= 0 && index < count;
+        probe("INSERT_POINT: the chain has " + count + " devices, the selected one is "
+              + (beside ? "device " + index : "elsewhere"));
+        if (!insertsAfterSelected()) {
+            probe("INSERT_POINT: Bitwig decides, the setting is off");
+            return new IntelligentDeviceInsertionPoint(chain);
+        }
+        if (!beside) {
+            probe("INSERT_POINT: nothing to be next to, the place is the end of the chain");
+            return endOfChain(chain);
+        }
+        probe("INSERT_POINT: after device " + index + " of " + count);
+        return new DeviceChainInsertionPoint(chain, index + 1, false, false, null);
+    }
+
+    /** The position after the last device of a chain. */
+    private static uGG endOfChain(FAu chain) {
+        return new DeviceChainInsertionPoint(chain, chain.rGR(), false, false, null);
     }
 
     /** The device chain of a device, or null when it has none. */

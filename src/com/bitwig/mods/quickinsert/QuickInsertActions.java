@@ -62,9 +62,16 @@ public final class QuickInsertActions implements ActionProvider {
 
         for (int number = 1; number <= SLOTS; number++) {
             final int slot = number;
+            // A taken slot says so: the menu cannot name the device (Bitwig fixes an action's name
+            // when the mod is loaded, and the panel is where live names belong), but "Replace" in
+            // place of "Save" is enough to see at a glance which slots are free.
             store.action("quick_insert_store_" + slot, saveLabel(slot))
                  .category("quick_insert")
-                 .visibleWhen(context -> slot <= Slots.shown())
+                 .visibleWhen(context -> slot <= Slots.shown() && Slots.nameOfSlot(slot).isEmpty())
+                 .onRun(context -> storeToSlot(slot, context));
+            store.action("quick_insert_replace_" + slot, replaceLabel(slot))
+                 .category("quick_insert")
+                 .visibleWhen(context -> slot <= Slots.shown() && !Slots.nameOfSlot(slot).isEmpty())
                  .onRun(context -> storeToSlot(slot, context));
         }
 
@@ -95,6 +102,11 @@ public final class QuickInsertActions implements ActionProvider {
         return String.format("Save to Slot %02d", slot);
     }
 
+    /** The same, for a slot that already has something in it: the menu shows the slot is taken. */
+    private static String replaceLabel(int slot) {
+        return String.format("Replace Slot %02d", slot);
+    }
+
     private static void runSlot(int slot, ActionContext context) {
         try {
             Slots.Slot content = Slots.slot(slot);
@@ -122,10 +134,14 @@ public final class QuickInsertActions implements ActionProvider {
 
     /** The project window a widget belongs to. */
     private static aBW windowOf(Object widget) {
-        if (!(widget instanceof dve view)) return null;
-        Object found = view.TMF(aBW.class); // TMF(Class): this widget or the one above it
-        if (found instanceof aBW window) return window;
-        return (aBW) view.lYc(aBW.class).findFirst().orElse(null);
+        aBW window = null;
+        if (widget instanceof dve view) {
+            Object found = view.TMF(aBW.class); // TMF(Class): this widget or the one above it
+            if (found instanceof aBW project) window = project;
+            else window = (aBW) view.lYc(aBW.class).findFirst().orElse(null);
+        }
+        Slots.rememberWindow(window); // a pad on another thread needs a window as well
+        return window;
     }
 
     /** Takes the browser item the menu was opened on into a slot. */
