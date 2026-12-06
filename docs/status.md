@@ -20,13 +20,17 @@ bound with a right-click (`map…`). Effects can optionally go right after the s
 insertion can target all selected tracks; notices are optional.
 
 Settings value ids (BML preferences, section `quick_insert`): `quick_insert_slots_shown`,
-`quick_insert_slots_per_row`, `quick_insert_text_scale`, `quick_insert_insert_after_selected`,
-`quick_insert_insert_all_selected`, `quick_insert_trigger_all`, `quick_insert_caps_lock`,
-`quick_insert_mouse_map`, `quick_insert_mouse_clear`, `quick_insert_mouse_unmap`,
+`quick_insert_row`, `quick_insert_zoom`, `quick_insert_place`,
+`quick_insert_insert_all_selected`, `quick_insert_every_bound`, `quick_insert_caps_aside`,
+`quick_insert_learn`, `quick_insert_clear`, `quick_insert_forget`,
 `quick_insert_notify`.
 
-Slot storage lives in the mod's own BML settings: `slots.count`, `slot.<n>.path`, `slot.<n>.path.alt`,
-`slot.<n>.source`, `slot.<n>.name`, `slot.<n>.kind`, `slot.<n>.binding`.
+The post-audit source stores slot content and bindings as `slot.<n>.content` and `slot.<n>.control`
+records in the mod's BML settings. Each record takes precedence over the legacy keys on first
+edit, including explicit empty records. The old keys stay on disk for rollback. Reinstalling
+0.11.4 reads the legacy values, including any values changed or cleared in the newer source.
+The BML 0.36 settings API returns no write result. The mod verifies the record in the BML
+settings file before reporting success, using the loader's settings file field to locate it.
 
 ## History worth knowing
 
@@ -85,7 +89,7 @@ build was verified from a clean clone (see below).
   `AccessDeniedException` on the *framework* jars and `bml-control.jar` while closing them; the
   compile, `modkit finish` and the package check still succeed. Stop Bitwig for a silent build.
 
-## Verification record
+## Published 0.11.4 verification record
 
 Verified on 2026-12-06 from a **clean clone** of this repository, using the saved 6.1.4 jar
 `D:\dhs\new1\modbuild\bw614\bitwig.jar` (SHA256 `f4c3eb32…661719`) and the compile jar made from it:

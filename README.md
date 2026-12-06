@@ -198,31 +198,19 @@ on a key you already use.
 
 ## Where the slots are stored
 
-`%LOCALAPPDATA%\BML\mods\quick-insert-slots\settings.properties`, two keys per slot plus the
-settings:
-
-```properties
-slot.4.path=C:/Program Files/Common Files/VST3/FabFilter/FabFilter Pro-Q 4.vst3
-slot.4.path.alt=…             only when the browser named a bundle around the module
-slot.4.name=Pro-Q 4           what the panel calls it
-slots.count=8                 how many slots are on show
-insert.all.selected=false     fill every selected track
-notify.enabled=true           say so when a slot is used
-# mouse-gesture and MIDI-binding keys live here too; the package README lists them
-```
-
-Edit it with Bitwig closed, or set slots from the browser and the rest from Settings.
+`%LOCALAPPDATA%\BML\mods\quick-insert-slots\settings.properties` holds the panel preferences,
+slot content and mapped controls. Set slot content from the browser and use panel gestures to
+map or unmap controls. The current source reads settings from older packages and saves each
+edited slot or control as a single record.
 
 ## When something does not work
 
 - **Nothing in the menus, no `Slot NN` in Shortcuts** — one of the frameworks is missing or too old,
   or the mod did not load. The loader's log says why: `sessions\<time>\bml.log` in the BML folder.
 - **An error box about metadata or `LoadLibrary … Error code: 5`** — a slot points at a `.vst3`
-  folder. This version repairs that on read; if you still see it, the slot points at something else
-  that Bitwig cannot open.
-- **A slot does nothing** — the file behind it moved or was uninstalled. A toast names the slot
-  and says *is missing*; re-save it from the browser. When Bitwig refuses what the slot holds, the
-  toast says so too, and the panel keeps showing the file name.
+  folder. Quick Insert looks for its Windows x64 module under `Contents\x86_64-win`.
+- **A file is missing or Bitwig refuses to load it** — Quick Insert reports the error and keeps
+  the saved slot. Re-save the item from the browser if it moved or was reinstalled.
 
 ## Limits
 

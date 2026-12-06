@@ -14,13 +14,12 @@ public final class ZipDir {
     public static void main(String[] args) throws Exception {
         Path src = Paths.get(args[0]).toAbsolutePath().normalize();
         Path zip = Paths.get(args[1]).toAbsolutePath();
-        Files.deleteIfExists(zip);
         List<Path> files = new ArrayList<>();
         try (java.util.stream.Stream<Path> s = Files.walk(src)) {
             s.filter(Files::isRegularFile).forEach(files::add);
         }
         files.sort(Comparator.comparing(Path::toString));
-        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip, StandardOpenOption.CREATE_NEW))) {
             out.setLevel(Deflater.BEST_COMPRESSION);
             for (Path p : files) {
                 String name = src.relativize(p).toString().replace(File.separatorChar, '/');

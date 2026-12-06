@@ -1,12 +1,25 @@
 package com.bitwig.mods.quickinsert;
 
 import java.io.File;
+import java.io.IOException;
+import java.lang.ref.WeakReference;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import bml.api.Bml;
+import bml.api.Settings;
 import bml.notifications.Notifications;
+import bitwig.obf.aBW; // project window
+import bitwig.obf.dve; // widget
 import bitwig.obf.FAu;
 import bitwig.obf.IkS;
 import bitwig.obf.iCC;
@@ -27,16 +40,8 @@ import com.bitwig.flt.document.core.iface.clipboard.device.IntelligentDeviceInse
  *
  * <p>Which slot holds what lives in this mod's settings, not in a folder, so a slot keeps its
  * place when a file is renamed or another file is added, and editing a slot never needs a build.
- * Three keys per slot:
- *
- * <pre>
- * slot.17.path=/some/where/Pro-Q 4.vst3    the file Bitwig loads; empty for an empty slot
- * slot.17.path.alt=/some/where/Pro-Q 4.vst3/wrapper   only when the browser named a bundle
- * slot.17.name=Pro-Q 4                     what the panel shows; the file name when unset
- * </pre>
- *
- * <p>An empty-looking path falls back to the older {@code slotN.preset} key, so settings written by
- * an earlier version keep working.
+ * One content record per edited slot stores its primary path, alternate path, and label.
+ * Untouched slots still read the old path/name keys and the earlier {@code slotN.preset} key.
  *
  * <p>The settings are read once and kept: a menu with sixty-four rows asks for every one of them,
  * and reading a file that often stalls the menu. Every write goes through {@link #changed()}, so
@@ -105,25 +110,45 @@ final class Slots {
     private static volatile Slot[] cache;
 
     /** What wants to know when a slot changes: the panel, so it can redraw. */
-    private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
+    private static final List<WeakReference<Runnable>> LISTENERS = new CopyOnWriteArrayList<>();
+    private static final Map<pHd, WeakReference<jsd>> SELECTED = new WeakHashMap<>();
+    private static volatile Boolean capsAside;
+    record ViewOptions(int row, int zoom, int learn, int clear, int forget) {}
+    private static volatile ViewOptions viewOptions;
 
-    /**
-     * The project window last seen: the panel's, or the one an action ran from. A pad arrives on
-     * the MIDI thread, where there is no window to ask, so the last one is remembered instead.
-     */
-    private static volatile bitwig.obf.aBW window;
+    static ViewOptions viewOptions() {
+        ViewOptions current = viewOptions;
+        if (current != null) return current;
+        synchronized (Slots.class) {
+            if (viewOptions == null) {
+                viewOptions = new ViewOptions(row(), zoom(), learnGesture(), clearGesture(), forgetGesture());
+            }
+            return viewOptions;
+        }
+    }
+
+    private static void viewChanged() {
+        synchronized (Slots.class) {
+            viewOptions = null;
+        }
+        changed();
+    }
 
     private Slots() {
     }
 
-    /** Remembered for the pads: the next message from a bound control inserts into this window. */
-    static void rememberWindow(bitwig.obf.aBW found) {
-        if (found != null) window = found;
-    }
-
-    /** The window a pad inserts into, or null before any window was seen. */
-    static bitwig.obf.aBW window() {
-        return window;
+    static aBW windowOf(dve widget) {
+        if (widget == null || widget.ZTl()) return null; // ZTl(): widget disposed
+        if (widget instanceof aBW project) return project;
+        if (widget.TMF(aBW.class) instanceof aBW project && !project.ZTl()) return project; // matching ancestor
+        var descendants = widget.lYc(aBW.class).iterator(); // project views under a root widget
+        aBW candidate = null;
+        while (descendants.hasNext()) {
+            if (!(descendants.next() instanceof aBW project) || project.ZTl()) continue;
+            if (candidate != null) return null; // the active project must be unambiguous
+            candidate = project;
+        }
+        return candidate;
     }
 
     // ------------------------------------------------------------------ counts and switches
@@ -169,7 +194,7 @@ final class Slots {
         int clamped = Math.max(0, Math.min(COUNT, count));
         MOD.settings().putInt(ROW, clamped);
         MOD.settings().flush();
-        changed();
+        viewChanged();
         probe("SLOTS_ROW: " + (clamped == 0 ? "auto" : String.valueOf(clamped)));
     }
 
@@ -182,7 +207,7 @@ final class Slots {
         int clamped = Math.max(60, Math.min(240, percent));
         MOD.settings().putInt(ZOOM, clamped);
         MOD.settings().flush();
-        changed();
+        viewChanged();
         probe("PANEL_ZOOM: " + clamped + "%");
     }
 
@@ -206,10 +231,11 @@ final class Slots {
 
     static void learnGesture(int gesture) {
         int clamped = Math.max(0, Math.min(gestureCount() - 1, gesture));
+        if (gestureInUse(clamped, clearGesture(), forgetGesture())) return;
         MOD.settings().putInt(LEARN_GESTURE, clamped);
         MOD.settings().flush();
         probe("MOUSE_LEARN: " + gestureName(clamped));
-        changed(); // the panel writes the gestures out: they follow a change at once
+        viewChanged();
     }
 
     /** The click that forgets a binding; the same click as learning means one click does both. */
@@ -220,10 +246,11 @@ final class Slots {
 
     static void forgetGesture(int gesture) {
         int clamped = Math.max(0, Math.min(gestureCount() - 1, gesture));
+        if (gestureInUse(clamped, clearGesture(), learnGesture())) return;
         MOD.settings().putInt(FORGET_GESTURE, clamped);
         MOD.settings().flush();
         probe("MOUSE_FORGET: " + gestureName(clamped));
-        changed();
+        viewChanged();
     }
 
     /** The click that empties a cell: Ctrl and the right button, one step away from a plain right-click. */
@@ -234,10 +261,17 @@ final class Slots {
 
     static void clearGesture(int gesture) {
         int clamped = Math.max(0, Math.min(gestureCount() - 1, gesture));
+        if (gestureInUse(clamped, learnGesture(), forgetGesture())) return;
         MOD.settings().putInt(CLEAR_GESTURE, clamped);
         MOD.settings().flush();
         probe("MOUSE_CLEAR: " + gestureName(clamped));
-        changed();
+        viewChanged();
+    }
+
+    private static boolean gestureInUse(int gesture, int first, int second) {
+        if (gesture != first && gesture != second) return false;
+        error("Quick Insert: " + gestureName(gesture) + " is already assigned");
+        return true;
     }
 
     /** Whether one click puts the slot into every selected track instead of the first one. */
@@ -257,12 +291,20 @@ final class Slots {
      * the computer keyboard as a MIDI keyboard: the keys belong to the notes then, not to a slot.
      */
     static boolean keysStandAside() {
-        return MOD.settings().getBoolean(CAPS_ASIDE, true);
+        Boolean current = capsAside;
+        if (current != null) return current;
+        synchronized (Slots.class) {
+            if (capsAside == null) capsAside = MOD.settings().getBoolean(CAPS_ASIDE, true);
+            return capsAside;
+        }
     }
 
     static void keysStandAside(boolean on) {
-        MOD.settings().putBoolean(CAPS_ASIDE, on);
-        MOD.settings().flush();
+        synchronized (Slots.class) {
+            MOD.settings().putBoolean(CAPS_ASIDE, on);
+            MOD.settings().flush();
+            capsAside = on;
+        }
         probe("KEYS_CAPS_ASIDE: " + on);
     }
 
@@ -296,24 +338,22 @@ final class Slots {
         probe("INSERT_AFTER_SELECTED: " + on);
     }
 
-    /** The device Bitwig last reported as selected, or null. */
-    private static volatile jsd selected;
-
     /**
      * Remembers the device Bitwig has just selected, so a slot can be put next to it.
      *
      * <p>The chain widget is told this when the selection changes, and a mod has no way of asking
      * the project which device is selected: this is the one place the answer passes by.
      */
-    static void rememberDevice(jsd device) {
-        selected = device;
-        if (device == null) {
-            probe("DEVICE_SELECTED: nothing");
-            return;
+    static void rememberDevice(jsd device, jsd previous) {
+        FAu chain = chainOf(device != null ? device : previous);
+        if (chain == null) return;
+        pHd project = chain.apV(); // project owning this chain
+        if (project == null) return;
+        if (device != null) SELECTED.put(project, new WeakReference<>(device));
+        else {
+            WeakReference<jsd> current = SELECTED.get(project);
+            if (current != null && current.get() == previous) SELECTED.remove(project);
         }
-        FAu chain = device.xL();
-        probe("DEVICE_SELECTED: device " + (chain != null ? chain.cfM(device) : -1)
-              + " of " + (chain != null ? chain.rGR() : 0) + " in its chain");
     }
 
     /** Whether using a slot says so on screen: on, until turned off in the settings. */
@@ -375,17 +415,18 @@ final class Slots {
     }
 
     private static Slot read(int number) {
-        String path = MOD.settings().get(key(number, "path"), "").trim();
-        if (path.isEmpty()) path = MOD.settings().get("slot" + number + ".preset", "").trim(); // older key
-        String name = cleanName(MOD.settings().get(key(number, "name"), "").trim());
-        String altPath = MOD.settings().get(key(number, "path.alt"), "").trim();
-        // A slot saved earlier may point at the .vst3 bundle instead of the module inside it, which
-        // Bitwig cannot load: keep the module, and the bundle as the thing it came from.
-        String module = moduleOf(path);
-        if (!module.equals(path)) {
-            if (altPath.isEmpty()) altPath = path;
-            path = module;
+        Settings settings = MOD.settings();
+        String[] saved;
+        try {
+            saved = readRecord(key(number, "content"), 3);
+        } catch (IllegalArgumentException | IllegalStateException failure) {
+            probe("Quick Insert: cannot read content for slot " + number + " (" + failure + ")");
+            return new Slot(number, "", "", "");
         }
+        String path = saved == null ? settings.get(key(number, "path"), "") : saved[0];
+        if (saved == null && path.isEmpty()) path = settings.get("slot" + number + ".preset", "");
+        String altPath = saved == null ? settings.get(key(number, "path.alt"), "") : saved[1];
+        String name = cleanName(saved == null ? settings.get(key(number, "name"), "") : saved[2]);
         if (name.isEmpty()) name = nameOf(path);
         return new Slot(number, path, altPath, name);
     }
@@ -412,30 +453,18 @@ final class Slots {
         return dot > 0 ? name.substring(0, dot) : name;
     }
 
-    /** What a slot is called: its own name, or nothing when the slot is empty. */
-    static String nameOfSlot(int number) {
-        Slot slot = slot(number);
-        return slot.filled() ? slot.name : "";
-    }
-
     /** The file Bitwig can load for a plug-in path. A VST3 on Windows is usually a folder named */
     /** {@code X.vst3} with the loadable module in {@code Contents\<arch>\X.vst3}. */
     static String moduleOf(String path) {
         if (path == null || path.isEmpty()) return path;
         File file = new File(path);
-        if (!file.isDirectory() || !path.toLowerCase(java.util.Locale.ROOT).endsWith(".vst3")) return path;
-        File contents = new File(file, "Contents");
-        File[] architectures = contents.listFiles();
-        if (architectures == null) return path;
-        for (File architecture : architectures) {
-            File[] modules = architecture.listFiles();
-            if (modules == null) continue;
-            for (File module : modules) {
-                if (module.isFile() && module.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".vst3")) {
-                    return module.getPath();
-                }
-            }
-        }
+        if (!file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".vst3") || !file.isDirectory()) return path;
+        File architecture = new File(file, "Contents/x86_64-win");
+        File expected = new File(architecture, file.getName());
+        if (expected.isFile()) return expected.getPath();
+        File[] modules = architecture.listFiles(candidate ->
+                candidate.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".vst3") && candidate.isFile());
+        if (modules != null && modules.length == 1) return modules[0].getPath();
         return path;
     }
 
@@ -457,7 +486,9 @@ final class Slots {
                 if (number <= files.size()) path = files.get(number - 1);
                 else if (number <= DEFAULT_PRESETS.length) path = DEFAULT_PRESETS[number - 1];
                 if (path.isEmpty()) continue;
-                if (!MOD.settings().get(key(number, "path"), "").isEmpty()) continue;
+                if (MOD.settings().get(key(number, "content"), null) != null
+                        || !MOD.settings().get(key(number, "path"), "").isEmpty()
+                        || !MOD.settings().get("slot" + number + ".preset", "").isEmpty()) continue;
                 MOD.settings().put(key(number, "path"), path);
             }
             MOD.settings().put(SEEDED, "1");
@@ -496,73 +527,141 @@ final class Slots {
      * Puts an item into a slot: the file Bitwig loads, and the path the browser named when that is
      * a bundle around it. One write, one flush, one redraw.
      */
-    static void store(int number, String path, String altPath, String name) {
+    static boolean store(int number, String path, String altPath, String name) {
         try {
             String module = moduleOf(path);
-            MOD.settings().put(key(number, "path"), module);
-            if (altPath == null || altPath.isEmpty() || altPath.equals(module)) {
-                MOD.settings().remove(key(number, "path.alt"));
-            } else {
-                MOD.settings().put(key(number, "path.alt"), altPath);
+            if (!new File(module).isFile()) {
+                error("Quick Insert: no loadable file for " + nameOf(path));
+                return false;
             }
-            MOD.settings().put(key(number, "name"), cleanName(name));
-            MOD.settings().remove(key(number, "kind")); // a key an earlier version wrote
-            MOD.settings().remove("slot" + number + ".preset"); // the key before slots were numbered
-            MOD.settings().flush();
-            changed();
-        } catch (Throwable problem) {
-            probe("SLOT_STORE_ERROR: " + number + " " + problem);
+            String alternate = altPath == null || altPath.equals(module) ? "" : altPath;
+            writeRecord(key(number, "content"), module, alternate, cleanName(name));
+        } catch (Exception problem) {
+            error("Quick Insert: could not save slot " + number + " (" + problem.getMessage() + ")");
+            return false;
         }
+        contentChanged();
+        return true;
     }
 
     /** Empties a slot: its path, its name and what it was, so nothing of the old content stays. */
     static void clear(int number) {
         try {
-            for (String field : new String[] {"path", "path.alt", "name", "kind", "source"}) {
-                MOD.settings().remove(key(number, field));
-            }
-            MOD.settings().remove("slot" + number + ".preset"); // the key before slots were numbered
-            MOD.settings().flush();
-            changed();
+            // An explicit empty record takes precedence over every legacy content key.
+            writeRecord(key(number, "content"), "", "", "");
+            contentChanged();
             probe("SLOT_CLEARED: slot " + number);
-        } catch (Throwable problem) {
-            probe("SLOT_CLEAR_ERROR: " + number + " " + problem);
+        } catch (Exception problem) {
+            error("Quick Insert: could not clear slot " + number + " (" + problem.getMessage() + ")");
+        }
+    }
+
+    static String[] readRecord(String key, int fields) {
+        String record = MOD.settings().get(key, null);
+        if (record == null) return null;
+        String[] parts = record.split(":", -1);
+        if (parts.length != fields) throw new IllegalStateException("Invalid saved record " + key);
+        Base64.Decoder decoder = Base64.getUrlDecoder();
+        for (int i = 0; i < parts.length; i++) {
+            parts[i] = new String(decoder.decode(parts[i]), StandardCharsets.UTF_8);
+        }
+        return parts;
+    }
+
+    static synchronized void writeRecord(String key, String... fields) throws IOException {
+        Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+        String[] parts = new String[fields.length];
+        for (int i = 0; i < fields.length; i++) {
+            parts[i] = encoder.encodeToString(fields[i].getBytes(StandardCharsets.UTF_8));
+        }
+        String record = String.join(":", parts);
+        Settings settings = MOD.settings();
+        String previous = settings.get(key, null); // also initializes BML's settings path
+        Path file;
+        try {
+            // BML 0.36 exposes flush() without a result. Verify the committed value without
+            // writing to its file ourselves. If this loader cannot provide a path, fail closed.
+            var field = Settings.class.getDeclaredField("file");
+            if (!field.trySetAccessible() || !(field.get(settings) instanceof Path path)) {
+                throw new IOException("settings file is unavailable");
+            }
+            file = path;
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            throw new IOException("cannot verify the settings file", failure);
+        }
+        boolean committed = false;
+        try {
+            settings.put(key, record);
+            settings.flush();
+            Properties disk = new Properties();
+            try (var reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                disk.load(reader);
+            }
+            if (!record.equals(disk.getProperty(key))) throw new IOException("settings were not saved");
+            committed = true;
+        } finally {
+            if (!committed) {
+                if (previous == null) settings.remove(key);
+                else settings.put(key, previous);
+                settings.flush();
+            }
         }
     }
 
     /** Wants to hear about a change: the panel redraws itself. */
     static void onChanged(Runnable listener) {
-        LISTENERS.add(listener);
+        LISTENERS.removeIf(reference -> reference.get() == null);
+        LISTENERS.add(new WeakReference<>(listener));
     }
 
     /** Stops a listener hearing about changes: called when a panel closes. */
     static void removeChanged(Runnable listener) {
-        LISTENERS.remove(listener);
+        LISTENERS.removeIf(reference -> {
+            Runnable current = reference.get();
+            return current == null || current == listener;
+        });
     }
 
-    /** Forgets the copy of the settings and tells the panel to draw them again. */
-    static void changed() {
-        cache = null;
-        for (Runnable listener : LISTENERS) {
-            try {
-                listener.run();
-            } catch (Throwable problem) {
-                probe("SLOTS_LISTENER_ERROR: " + problem);
-            }
+    private static void contentChanged() {
+        synchronized (Slots.class) {
+            cache = null;
         }
+        changed();
+    }
+
+    /** Tells the panel to draw again. A binding or view preference does not invalidate content. */
+    static void changed() {
+        QuickInsertHooks.onDisplay(() -> {
+            LISTENERS.removeIf(reference -> reference.get() == null);
+            for (WeakReference<Runnable> reference : LISTENERS) {
+                Runnable listener = reference.get();
+                if (listener == null) continue;
+                try {
+                    listener.run();
+                } catch (RuntimeException | AssertionError problem) {
+                    probe("SLOTS_LISTENER_ERROR: " + problem);
+                }
+            }
+        });
     }
 
     // ------------------------------------------------------------------ inserting
 
     /** Inserts a slot into a window's project: one track, or every selected one. */
     static void insertInto(bitwig.obf.aBW window, int number) {
+        if (window == null || window.ZTl()) {
+            error("Quick Insert: select a project window first");
+            return;
+        }
         Slot slot = slot(number);
         if (!slot.filled()) {
             probe("SLOT_EMPTY: slot " + number + " has nothing configured");
             notify("Quick Insert: slot " + number + " is empty");
             return;
         }
-        pHd project = window != null ? window.mtS() : null;
+        File file = insertionFile(slot);
+        if (file == null) return;
+        pHd project = window.mtS();
         List<RYd> tracks = selectedTracks(project);
         if (tracks.isEmpty()) {
             probe("SLOT_SKIP: no track selected");
@@ -571,9 +670,9 @@ final class Slots {
         }
         if (insertsIntoAllSelected()) {
             probe("SLOT_ALL: slot " + number + " into " + tracks.size() + " tracks");
-            for (RYd track : tracks) insert(track.Ucl(), slot);
+            for (RYd track : tracks) attempt(track.Ucl(), slot, file);
         } else {
-            insert(tracks.get(0).Ucl(), slot);
+            attempt(tracks.get(0).Ucl(), slot, file);
         }
     }
 
@@ -583,8 +682,12 @@ final class Slots {
         if (project == null) return tracks;
         iCC selection = project.wIw().E3(); // wIw(): the project's view settings; E3(): the track selection
         if (selection == null) return tracks;
+        var chains = new IdentityHashMap<FAu, Boolean>();
         for (Object item : selection.FzB()) {
-            if (item instanceof RYd channel && channel.Ucl() != null) tracks.add(channel);
+            if (item instanceof RYd channel) {
+                FAu chain = channel.Ucl(); // track's device chain
+                if (chain != null && chains.put(chain, Boolean.TRUE) == null) tracks.add(channel);
+            }
         }
         return tracks;
     }
@@ -598,29 +701,39 @@ final class Slots {
      * for a bundle, fail with an error of its own).
      */
     static void insert(FAu chain, Slot slot) {
-        if (chain == null) {
-            probe("SLOT_SKIP: the track has no device chain");
-            return;
+        File file = insertionFile(slot);
+        if (file != null) attempt(chain, slot, file);
+    }
+
+    private static File insertionFile(Slot slot) {
+        File primary = new File(moduleOf(slot.path));
+        if (primary.isFile()) return primary;
+        if (!slot.altPath.isEmpty()) {
+            File alternate = new File(moduleOf(slot.altPath));
+            if (!alternate.equals(primary) && alternate.isFile()) return alternate;
         }
-        Outcome outcome = tryInsert(chain, slot.path);
-        if (outcome == Outcome.MISSING && !slot.altPath.isEmpty() && !slot.altPath.equals(slot.path)) {
-            probe("SLOT_FALLBACK: " + slot.altPath);
-            tryInsert(chain, slot.altPath);
+        error("Quick Insert: no loadable file for " + slotLabel(slot));
+        return null;
+    }
+
+    private static String slotLabel(Slot slot) {
+        return slot.name.isEmpty() ? "slot " + slot.number : slot.name;
+    }
+
+    private static void attempt(FAu chain, Slot slot, File file) {
+        String name = slotLabel(slot);
+        try {
+            if (chain == null) {
+                error("Quick Insert: the track has no device chain");
+                return;
+            }
+            queueInsertion(chain, name, file);
+        } catch (RuntimeException | AssertionError failure) {
+            error("Quick Insert: could not submit " + name + " (" + failure + ")");
         }
     }
 
-    /** What trying one path came to. */
-    private enum Outcome { QUEUED, MISSING, REFUSED }
-
-    /** One attempt: check the file, ask Bitwig to take it, and report when Bitwig is done with it. */
-    private static Outcome tryInsert(FAu chain, String path) {
-        File file = new File(moduleOf(path));
-        String name = nameOf(path);
-        if (!file.exists()) {
-            probe("SLOT_MISSING: " + path);
-            notify("Quick Insert: " + name + " is missing");
-            return Outcome.MISSING;
-        }
+    private static void queueInsertion(FAu chain, String name, File file) {
         IkS data = new IkS(List.of(new z2y(file)), java.util.Map.of());
         uGG point = insertionPoint(chain);
         j2e insertion = point.cfM(data, point.UNj(data));
@@ -632,34 +745,36 @@ final class Slots {
             insertion = point.cfM(data, point.UNj(data));
         }
         if (insertion == null) {
-            probe("SLOT_REFUSED: " + path);
-            notify("Quick Insert: Bitwig would not insert " + name);
-            return Outcome.REFUSED;
+            error("Quick Insert: Bitwig would not insert " + name);
+            return;
         }
-        probe("SLOT_QUEUED: " + name + " from " + path);
         // The insertion runs after this call returns, and Bitwig can still fail it: a plug-in that
         // cannot be loaded fails here, after a "done" would already have been shown. So the report
         // is the insertion's own. The listener is an lBQ: Bitwig's method takes an oRV but casts it
         // to lBQ inside, so a plain oRV makes it throw a ClassCastException and nothing is inserted.
+        var completed = new java.util.concurrent.atomic.AtomicBoolean();
         try {
             insertion.MRY(new lBQ() {
                 @Override
                 public void taskCompleted() {
-                    probe("SLOT_DONE: inserted " + name);
-                    Slots.notify("Quick Insert: inserted " + name);
+                    if (completed.compareAndSet(false, true)) {
+                        QuickInsertHooks.onDisplay(() -> Slots.notify("Quick Insert: inserted " + name));
+                    }
                 }
 
                 @Override
                 public void cfM(Exception failure) {
-                    probe("SLOT_FAILED: " + name + " " + failure);
-                    String detail = failure != null && failure.getMessage() != null ? ": " + failure.getMessage() : "";
-                    Slots.notify("Quick Insert: could not insert " + name + detail);
+                    if (completed.compareAndSet(false, true)) {
+                        String detail = failure != null && failure.getMessage() != null ? ": " + failure.getMessage() : "";
+                        QuickInsertHooks.onDisplay(() -> error("Quick Insert: could not insert " + name + detail));
+                    }
                 }
             });
-        } catch (Throwable problem) {
-            probe("SLOT_LISTENER_ERROR: " + name + " " + problem);
+        } catch (RuntimeException | AssertionError problem) {
+            if (completed.compareAndSet(false, true)) {
+                error("Quick Insert: could not submit " + name + " (" + problem + ")");
+            }
         }
-        return Outcome.QUEUED;
     }
 
     /**
@@ -676,7 +791,8 @@ final class Slots {
      */
     private static uGG insertionPoint(FAu chain) {
         int count = chain.rGR();
-        jsd device = selected;
+        WeakReference<jsd> reference = SELECTED.get(chain.apV());
+        jsd device = reference == null ? null : reference.get();
         int index = device != null && device.xL() == chain ? chain.cfM(device) : -1;
         boolean beside = index >= 0 && index < count;
         probe("INSERT_POINT: the chain has " + count + " devices, the selected one is "
@@ -724,6 +840,15 @@ final class Slots {
             probe("NOTICE_OFF: " + text);
             return;
         }
+        showNotice(text);
+    }
+
+    static void error(String text) {
+        probe(text);
+        showNotice(text);
+    }
+
+    private static void showNotice(String text) {
         try {
             Notifications.toast(text);
             return;

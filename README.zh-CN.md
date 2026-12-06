@@ -131,25 +131,13 @@
 
 ### 槽位存在哪里
 
-`%LOCALAPPDATA%\BML\mods\quick-insert-slots\settings.properties`，每个槽位两个键：
-
-```properties
-slot.4.path=C:/Program Files/Common Files/VST3/FabFilter/FabFilter Pro-Q 4.vst3
-slot.4.path.alt=…           浏览器给的是外层 bundle 时才有
-slot.4.name=Pro-Q 4         面板显示的名字
-slots.count=8               显示多少格
-insert.all.selected=false   插入所有选中轨道
-notify.enabled=true         使用槽位时提示
-# 鼠标手势与 MIDI 绑定的键也在这个文件里，键名见包内 README
-```
-
-改的时候先关掉 Bitwig，或者平时用浏览器存槽、设置页改其余项。
+`%LOCALAPPDATA%\BML\mods\quick-insert-slots\settings.properties` 保存面板偏好、槽位内容和绑定。
+用浏览器保存槽位内容，用面板手势绑定或解绑。当前源码可以读取旧包的设置，编辑后的槽位内容或绑定各保存为一条记录。
 
 ### 失败时
 
-- 槽位没反应：背后的文件被移动或卸载了，提示会说 *is missing*，重新存一次即可。
-- 出现 `LoadLibrary … Error code: 5` 或元数据错误：槽位指向了一个 `.vst3` 文件夹。这个版本读取时会
-  自动修成 `Contents\<arch>\<name>.vst3`；如果还报错，说明槽位指向的是别的东西。
+- 文件丢失或 Bitwig 拒绝加载时，Quick Insert 会提示原因并保留槽位。文件迁移或重新安装后，可以从浏览器重新保存。
+- 槽位指向 `.vst3` 文件夹时，Quick Insert 会在 `Contents\x86_64-win` 下查找 Windows x64 模块。
 - 菜单里没有 `Slot NN`、快捷键列表里也搜不到：某个 framework 缺失或太旧，或 mod 没载入。BML 目录下
   `sessions\<时间>\bml.log` 会写原因。
 

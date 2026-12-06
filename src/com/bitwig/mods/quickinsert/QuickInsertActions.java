@@ -9,7 +9,6 @@ import bml.actions.Menu;
 import bml.actions.Submenu;
 import bitwig.obf.CH;
 import bitwig.obf.FAu;
-import bitwig.obf.aBW;
 import bitwig.obf.dve;
 import bitwig.obf.jsd;
 
@@ -58,6 +57,7 @@ public final class QuickInsertActions implements ActionProvider {
                .onRun(context -> {
                    int empty = firstEmptySlot();
                    if (empty != 0) storeToSlot(empty, context);
+                   else Slots.error("Quick Insert: no empty slot");
                });
 
         for (int number = 1; number <= SLOTS; number++) {
@@ -67,11 +67,11 @@ public final class QuickInsertActions implements ActionProvider {
             // place of "Save" is enough to see at a glance which slots are free.
             store.action("quick_insert_store_" + slot, saveLabel(slot))
                  .category("quick_insert")
-                 .visibleWhen(context -> slot <= Slots.shown() && Slots.nameOfSlot(slot).isEmpty())
+                 .visibleWhen(context -> slot <= Slots.shown() && !Slots.slot(slot).filled())
                  .onRun(context -> storeToSlot(slot, context));
             store.action("quick_insert_replace_" + slot, replaceLabel(slot))
                  .category("quick_insert")
-                 .visibleWhen(context -> slot <= Slots.shown() && !Slots.nameOfSlot(slot).isEmpty())
+                 .visibleWhen(context -> slot <= Slots.shown() && Slots.slot(slot).filled())
                  .onRun(context -> storeToSlot(slot, context));
         }
 
@@ -81,7 +81,7 @@ public final class QuickInsertActions implements ActionProvider {
             final int slot = number;
             store.action("quick_insert_clear_" + slot, String.format("Clear Slot %02d", slot))
                  .category("quick_insert")
-                 .visibleWhen(context -> slot <= Slots.shown() && !Slots.nameOfSlot(slot).isEmpty())
+                 .visibleWhen(context -> slot <= Slots.shown() && Slots.slot(slot).filled())
                  .onRun(context -> Slots.clear(slot));
         }
     }
@@ -125,32 +125,29 @@ public final class QuickInsertActions implements ActionProvider {
                     return;
                 }
             }
-            Slots.insertInto(windowOf(context.widget()), slot);
+            var window = context.widget() instanceof dve widget ? Slots.windowOf(widget) : null;
+            Slots.insertInto(window == null ? QuickInsertHooks.activeWindow() : window, slot);
         } catch (Throwable problem) {
             Slots.probe("SLOT_ERROR: " + problem);
-            Slots.notify("Quick Insert: slot " + slot + " failed (" + problem.getClass().getSimpleName() + ")");
+            Slots.error("Quick Insert: slot " + slot + " failed (" + problem.getClass().getSimpleName() + ")");
         }
-    }
-
-    /** The project window a widget belongs to. */
-    private static aBW windowOf(Object widget) {
-        aBW window = null;
-        if (widget instanceof dve view) {
-            Object found = view.TMF(aBW.class); // TMF(Class): this widget or the one above it
-            if (found instanceof aBW project) window = project;
-            else window = (aBW) view.lYc(aBW.class).findFirst().orElse(null);
-        }
-        Slots.rememberWindow(window); // a pad on another thread needs a window as well
-        return window;
     }
 
     /** Takes the browser item the menu was opened on into a slot. */
     private static void storeToSlot(int slot, ActionContext context) {
+        try {
+            saveBrowserItem(slot, context);
+        } catch (RuntimeException | AssertionError failure) {
+            Slots.error("Quick Insert: could not save slot " + slot + " (" + failure + ")");
+        }
+    }
+
+    private static void saveBrowserItem(int slot, ActionContext context) {
         Object item = context.item();
         Slots.probe("store start: slot " + slot + " item=" + describe(item));
         if (!(item instanceof CH result)) {
             Slots.probe("STORE_UNSUPPORTED: " + describe(item) + " is not a browser result");
-            Slots.notify("Quick Insert: that is not something the browser gives a file for");
+            Slots.error("Quick Insert: that is not something the browser gives a file for");
             return;
         }
         File file = result.Grk(); // Grk(): the file behind a result, for the results that have one
@@ -166,20 +163,20 @@ public final class QuickInsertActions implements ActionProvider {
         }
         if (path.isEmpty()) {
             Slots.probe("STORE_NO_PATH: " + name);
-            Slots.notify("Quick Insert: " + name + " has no file to point a slot at");
+            Slots.error("Quick Insert: " + name + " has no file to point a slot at");
             return;
         }
         // The store keeps the module inside a bundle as the path, and the bundle as where it came
         // from, so a slot made from a VST3 bundle still opens.
-        Slots.store(slot, path, path, name);
-        Slots.probe("STORE_DONE: slot " + slot + " = " + Slots.cleanName(name) + " (" + Slots.moduleOf(path) + ")");
-        Slots.notify("Quick Insert: slot " + slot + " = " + Slots.cleanName(name));
+        if (Slots.store(slot, path, path, name)) {
+            Slots.notify("Quick Insert: slot " + slot + " = " + Slots.cleanName(name));
+        }
     }
 
     private static int firstEmptySlot() {
         int limit = Slots.shown();
         for (int slot = 1; slot <= limit; slot++) {
-            if (Slots.nameOfSlot(slot).isEmpty()) return slot;
+            if (!Slots.slot(slot).filled()) return slot;
         }
         return 0;
     }

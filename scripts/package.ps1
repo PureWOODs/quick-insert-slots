@@ -20,59 +20,64 @@ param(
     [string]$Jdk = 'D:\Java\jdk-25.0.2\bin',
     [string]$CompileJar = '',
     [string]$BitwigJar = '',
-    [string]$Work = ''
+    [string]$Work = '',
+    [string]$OutputZip = '',
+    [switch]$SkipCheck
 )
 
 $ErrorActionPreference = 'Stop'
-$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-if (-not $Work) { $Work = Join-Path ([IO.Path]::GetTempPath()) "quick-insert-slots-pack-$stamp" }
+if (-not $Work) { $Work = [IO.Path]::GetTempPath() }
+$workParent = [IO.Path]::GetFullPath($Work)
+New-Item -ItemType Directory -Force -Path $workParent | Out-Null
+$scratch = Join-Path $workParent ("quick-insert-slots-pack-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $scratch | Out-Null
 
-$buildArgs = @{ RepoRoot = $RepoRoot; Bml = $Bml; BitwigBin = $BitwigBin; Jdk = $Jdk; Work = (Join-Path $Work 'build') }
-if ($CompileJar) { $buildArgs.CompileJar = $CompileJar }
-if ($BitwigJar)  { $buildArgs.BitwigJar = $BitwigJar }
-& (Join-Path $PSScriptRoot 'build.ps1') @buildArgs
-if ($LASTEXITCODE -ne 0) { throw "build.ps1 failed ($LASTEXITCODE)" }
+try {
+    $manifest = Get-Content -LiteralPath (Join-Path $RepoRoot 'mod.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $id = $manifest.mod.id
+    $version = $manifest.mod.version
+    $stage = Join-Path $scratch 'stage'
+    $buildArgs = @{
+        RepoRoot = $RepoRoot
+        Bml = $Bml
+        BitwigBin = $BitwigBin
+        Jdk = $Jdk
+        Work = $scratch
+        OutputDirectory = (Join-Path $stage $id)
+    }
+    if ($CompileJar) { $buildArgs.CompileJar = $CompileJar }
+    if ($BitwigJar)  { $buildArgs.BitwigJar = $BitwigJar }
+    & (Join-Path $PSScriptRoot 'build.ps1') @buildArgs
+    if ($LASTEXITCODE -ne 0) { throw "build.ps1 failed ($LASTEXITCODE)" }
 
-$manifest = Get-Content (Join-Path $RepoRoot 'mod.json') -Raw | ConvertFrom-Json
-$id = $manifest.mod.id
-$version = $manifest.mod.version
+    # the docs travel inside the package (the ones a user sees after importing)
+    foreach ($doc in @('README.md', 'README.zh-CN.md')) {
+        $from = Join-Path $RepoRoot $doc
+        if (Test-Path $from) { Copy-Item $from (Join-Path $stage "$id\$doc") -Force }
+    }
 
-$stage = Join-Path $Work 'stage'
-New-Item -ItemType Directory -Force -Path $stage | Out-Null
-Copy-Item (Join-Path $RepoRoot 'build') (Join-Path $stage $id) -Recurse -Force
-# the docs travel inside the package (the ones a user sees after importing)
-foreach ($doc in @('README.md', 'README.zh-CN.md')) {
-    $from = Join-Path $RepoRoot $doc
-    if (Test-Path $from) { Copy-Item $from (Join-Path $stage "$id\$doc") -Force }
-}
+    # ZipDir: java scripts\ZipDir.java <stageFolder> <outZip>
+    $tools = Join-Path $scratch 'tools'
+    New-Item -ItemType Directory -Force -Path $tools | Out-Null
+    & "$Jdk\javac.exe" --release 21 -d $tools (Join-Path $PSScriptRoot 'ZipDir.java')
+    if ($LASTEXITCODE -ne 0) { throw "ZipDir compile failed ($LASTEXITCODE)" }
 
-# ZipDir: java scripts\ZipDir.java <stageFolder> <outZip>
-$tools = Join-Path $Work 'tools'
-New-Item -ItemType Directory -Force -Path $tools | Out-Null
-& "$Jdk\javac.exe" --release 21 -d $tools (Join-Path $PSScriptRoot 'ZipDir.java')
-if ($LASTEXITCODE -ne 0) { throw "ZipDir compile failed ($LASTEXITCODE)" }
+    $zip = if ($OutputZip) { [IO.Path]::GetFullPath($OutputZip) } else { Join-Path $RepoRoot "dist\$id-$version.zip" }
+    $zipDirectory = Split-Path -Parent $zip
+    New-Item -ItemType Directory -Force -Path $zipDirectory | Out-Null
+    $candidate = Join-Path $zipDirectory ("." + [guid]::NewGuid() + "-$id-$version.zip")
+    & "$Jdk\java.exe" -cp $tools ZipDir $stage $candidate
+    if ($LASTEXITCODE -ne 0) { throw "ZipDir failed ($LASTEXITCODE)" }
 
-$distDir = Join-Path $RepoRoot 'dist'
-New-Item -ItemType Directory -Force -Path $distDir | Out-Null
-$zip = Join-Path $distDir "$id-$version.zip"
-if (Test-Path $zip) { Remove-Item -Force $zip }
-& "$Jdk\java.exe" -cp $tools ZipDir $stage $zip
-if ($LASTEXITCODE -ne 0) { throw "ZipDir failed ($LASTEXITCODE)" }
-
-$hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-$size = (Get-Item $zip).Length
-"PACKAGE_OK $zip"
-"  size   $size"
-"  sha256 $hash"
-
-# optional: validate with Patchbay's own checker when the control jar is available
-$control = Join-Path $Bml 'loader\app\bml-control.jar'
-if (Test-Path $control) {
-    $checkSrc = Join-Path (Join-Path $Work 'checksrc') 'dev\bitwigre\bml'
-    New-Item -ItemType Directory -Force -Path $checkSrc | Out-Null
-    # ModInstaller is package-private, so the probe lives in its package.
-    # Write without a BOM: PowerShell 5.1's Set-Content -Encoding UTF8 emits one and javac rejects it
-    $checkCode = @'
+    $control = Join-Path $Bml 'loader\app\bml-control.jar'
+    $checkResult = 'CHECK_SKIPPED (requested)'
+    if (!$SkipCheck) {
+        if (!(Test-Path -LiteralPath $control -PathType Leaf)) { throw "Missing package checker: $control" }
+        $checkSrc = Join-Path (Join-Path $scratch 'checksrc') 'dev\bitwigre\bml'
+        New-Item -ItemType Directory -Force -Path $checkSrc | Out-Null
+        # ModInstaller is package-private, so the probe lives in its package.
+        # Write without a BOM: PowerShell 5.1's Set-Content -Encoding UTF8 emits one and javac rejects it
+        $checkCode = @'
 package dev.bitwigre.bml;
 
 import java.nio.file.Path;
@@ -84,11 +89,31 @@ public final class CheckMod {
     }
 }
 '@
-    [IO.File]::WriteAllText((Join-Path $checkSrc 'CheckMod.java'), $checkCode, (New-Object System.Text.UTF8Encoding($false)))
-    & "$Jdk\javac.exe" --release 21 -cp $control -d $tools (Join-Path $checkSrc 'CheckMod.java')
-    if ($LASTEXITCODE -eq 0) {
-        $modsDir = Join-Path $Work 'mods'
-        New-Item -ItemType Directory -Force -Path $modsDir | Out-Null
-        & "$Jdk\java.exe" -cp "$tools;$control" dev.bitwigre.bml.CheckMod $zip $modsDir
+        [IO.File]::WriteAllText((Join-Path $checkSrc 'CheckMod.java'), $checkCode, (New-Object System.Text.UTF8Encoding($false)))
+        & "$Jdk\javac.exe" --release 21 -cp $control -d $tools (Join-Path $checkSrc 'CheckMod.java')
+        if ($LASTEXITCODE -ne 0) { throw "CheckMod compile failed ($LASTEXITCODE)" }
+        $modsDir = Join-Path $scratch 'mods'
+        New-Item -ItemType Directory -Path $modsDir | Out-Null
+        $checkResult = & "$Jdk\java.exe" -cp "$tools;$control" dev.bitwigre.bml.CheckMod $candidate $modsDir
+        if ($LASTEXITCODE -ne 0 -or $checkResult -cne "CHECK_OK $id $version") {
+            throw "Patchbay package validation failed ($LASTEXITCODE): $checkResult"
+        }
     }
+
+    $hash = (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant()
+    $size = (Get-Item -LiteralPath $candidate).Length
+    if (Test-Path -LiteralPath $zip) {
+        [IO.File]::Replace($candidate, $zip, [NullString]::Value)
+    } else {
+        [IO.File]::Move($candidate, $zip)
+    }
+    "PACKAGE_OK $zip"
+    "  size   $size"
+    "  sha256 $hash"
+    $checkResult
+} finally {
+    if ($candidate -and (Test-Path -LiteralPath $candidate)) {
+        Remove-Item -LiteralPath $candidate -Force
+    }
+    Remove-Item -LiteralPath $scratch -Recurse -Force
 }

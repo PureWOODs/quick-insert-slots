@@ -26,7 +26,7 @@ Source classes:
 
 - `QuickInsertHooks` — the single helper class declared in `mod.json` (`helper.class`). Hosts every
   hook bridge method named in `mod.json` `hooks[]` (`midiIn`, `keyboardIn`, `keyPress`,
-  `keyShortcut`, `deviceSelected`) plus the mod's startup/teardown.
+  `keyShortcut`, `deviceSelected`) and hands input work to the GUI event thread.
 - `Slots` — storage of the 64 slots in BML settings, name cleaning, module resolution
   (`.vst3` bundle → inner `.vst3` file), insertion, notices, panel-cache invalidation.
 - `GridView` — the panel cell grid (custom widget: `extends dve implements drv`).
@@ -43,7 +43,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1
 ```
 
-The chain is: `modkit compile-jar` → `javac --release 21 -proc:none -encoding UTF-8 -implicit:none`
+The build generates `@Hook` declarations from `mod.json` in a private scratch copy of the helper
+source. Edit the manifest to change a hook. The chain is `modkit compile-jar`
+→ `javac --release 21 -proc:none -encoding UTF-8 -implicit:none`
 → `modkit finish` (strips `@Hook` annotations, rewrites `bitwig.obf.*` to real names, writes
 `hooks.json`) → `jar`.
 
@@ -93,6 +95,9 @@ window prepares only ticked mods.
 ```
 CHECK_OK quick-insert-slots 0.11.4
 ```
+
+Use `package.ps1 -OutputZip build\verification\quick-insert-slots-0.11.4.zip` for a validation
+package without replacing the release ZIP. `-Work` is a parent for a private temporary directory.
 
 ## Runtime testing
 
