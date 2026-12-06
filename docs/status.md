@@ -21,7 +21,7 @@ insertion can target all selected tracks; notices are optional.
 
 Settings value ids (BML preferences, section `quick_insert`): `quick_insert_slots_shown`,
 `quick_insert_row`, `quick_insert_zoom`, `quick_insert_place`,
-`quick_insert_insert_all_selected`, `quick_insert_every_bound`, `quick_insert_caps_aside`,
+`quick_insert_insert_all_selected`, `quick_insert_every_bound`, `quick_insert_caps_aside`, `quick_insert_key_priority`,
 `quick_insert_learn`, `quick_insert_clear`, `quick_insert_forget`,
 `quick_insert_notify`.
 

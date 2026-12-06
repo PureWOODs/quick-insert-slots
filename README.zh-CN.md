@@ -121,6 +121,7 @@
 | Insert into all selected tracks | 打开后，插入会填满所有选中轨道（每条轨道一次插入，撤销逐个来）。右键设备仍只作用于那条链。 |
 | Trigger every slot bound to one control | 一个控制绑了多个格子时：打开=全部触发（按槽位号从小到大），关掉=只触发编号最小的那个。 |
 | Caps Lock disables key bindings | Caps Lock 让 Bitwig 把电脑键盘当 MIDI 键盘时，绑定的键让位给音符，不触发插入。 |
+| Mapped keys override Bitwig shortcuts | 默认开启。通过面板 Map 绑定的键优先执行槽位操作。关闭后，同一个键可以同时触发槽位和 Bitwig 快捷键。 |
 | Mouse button to map / to clear / to unmap | 三个鼠标手势：右键、Shift / Ctrl / Alt + 右键、中键、Shift / Ctrl + 中键。默认右键=绑定，Ctrl+右键=清空，Shift+右键=解除绑定。 |
 | Show a notification | 插入成功或失败时弹一条提示。 |
 

@@ -95,6 +95,7 @@ Then open Settings → **Mods** → **Quick Insert**:
 | Insert into all selected tracks | Every selected track is filled, one insertion each — undo takes them back one at a time. |
 | Trigger every slot bound to one control | One note or knob fires every cell bound to it, in slot order; off = only the lowest-numbered one. |
 | Caps Lock disables key bindings | With Caps Lock on, Bitwig uses the computer keyboard as a MIDI keyboard, so bound keys play notes instead of inserting. |
+| Mapped keys override Bitwig shortcuts | On by default. A keyboard key mapped from a panel cell takes priority over Bitwig shortcuts on the same key. Turn off to let both run. |
 | Mouse button to map / to clear / to unmap | The three gestures: right-click, Shift / Ctrl / Alt + right-click, middle-click, Shift / Ctrl + middle-click. |
 | Show a notification | Say so when a slot is used. |
 

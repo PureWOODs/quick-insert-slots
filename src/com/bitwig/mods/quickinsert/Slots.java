@@ -72,6 +72,7 @@ final class Slots {
 
     /** The settings key that says whether Caps Lock hands the keys back to Bitwig's note input. */
     private static final String CAPS_ASIDE = "keys.caps.aside";
+    private static final String MAPPED_KEYS_TAKE_PRIORITY = "keys.priority";
 
     /** The settings key that says whether one control on several slots fires all of them. */
     private static final String EVERY_BOUND = "bind.every";
@@ -310,6 +311,15 @@ final class Slots {
             capsAside = on;
         }
         probe("KEYS_CAPS_ASIDE: " + on);
+    }
+
+    static boolean mappedKeysTakePriority() {
+        return MOD.settings().getBoolean(MAPPED_KEYS_TAKE_PRIORITY, true);
+    }
+
+    static void mappedKeysTakePriority(boolean on) {
+        MOD.settings().putBoolean(MAPPED_KEYS_TAKE_PRIORITY, on);
+        MOD.settings().flush();
     }
 
     /**

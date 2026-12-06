@@ -61,6 +61,9 @@ public final class QuickInsertSettings implements PreferenceProvider {
         preferences.checkbox("quick_insert_caps_aside", "Caps Lock disables key bindings")
                    .in(mine)
                    .value(Slots::keysStandAside, Slots::keysStandAside);
+        preferences.checkbox("quick_insert_key_priority", "Mapped keys override Bitwig shortcuts")
+                   .in(mine)
+                   .value(Slots::mappedKeysTakePriority, Slots::mappedKeysTakePriority);
         // The three clicks a cell answers to. Right-click arms a cell and the same click leaves it;
         // Ctrl + right-click empties it; Shift + right-click takes its binding away.
         preferences.dropdown("quick_insert_learn", "Mouse button to map", Gestures.names())

@@ -89,23 +89,21 @@ public final class QuickInsertHooks {
     public static List<?> keyShortcut(@Return List<?> found, @This dRp shortcuts, @Arg(0) eoR press) {
         if (found == null || found.isEmpty() || press == null) return found;
         try {
-            if (MidiBindings.session() != null || press.fJR()) return found; // auto-repeat
+            if (!Slots.mappedKeysTakePriority() || MidiBindings.session() != null) return found;
             if (press.lYc() && Slots.keysStandAside()) return found; // Caps Lock
-            if (!(press.ODA() instanceof Win32TopLevelWindowHandle window)) return found; // native event handle
-            eoO key = press.wGc(); // physical key assembled by the Win32 event handler
-            if (key == null || key.MRY() || press.TMF() == null) return found; // modifier state
-            int[] slots = MidiBindings.slotsForKey(key.cfM(), press.TMF().MIO); // code and modifier bits
-            if (slots.length == 0) return found;
-            aBW target = projectWindow(window);
-            if (target == null || Slots.selectedTracks(target.mtS()).isEmpty()) return found;
-            int limit = Slots.firesEveryBound() ? slots.length : 1;
-            for (int i = 0; i < limit; i++) {
-                if (Slots.slot(slots[i]).filled()) return List.of();
-            }
+            var modifiers = press.TMF(); // modifier state
+            if (modifiers == null) return found;
+            // Win32 supplies the physical key, and the shortcut matcher also uses the logical key.
+            // Keep the shortcut suppressed on repeat even though Quick Insert only fires on key down.
+            if (isMapped(press.wGc(), modifiers.MIO) || isMapped(press.IwV(), modifiers.MIO)) return List.of();
         } catch (RuntimeException | AssertionError | LinkageError failure) {
             Slots.probe("Quick Insert: could not check shortcut (" + failure + ")");
         }
         return found;
+    }
+
+    private static boolean isMapped(eoO key, int modifiers) {
+        return key != null && !key.MRY() && MidiBindings.slotsForKey(key.cfM(), modifiers).length != 0;
     }
 
     private static String name(eoO key, int code, int character, int modifiers) {
